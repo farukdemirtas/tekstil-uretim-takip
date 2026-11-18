@@ -262,6 +262,7 @@ export async function syncTakipsanToUtuPaket(options = {}) {
   if (syncInFlight) return syncInFlight;
 
   syncInFlight = (async () => {
+    try {
     const date = options.date || todayTurkeyIso();
     const syncedAt = new Date().toISOString();
 
@@ -384,6 +385,7 @@ export async function syncTakipsanToUtuPaket(options = {}) {
       const message = String(err?.message ?? err);
       updateState({ lastError: message });
       throw err;
+    }
     } finally {
       syncInFlight = null;
     }
