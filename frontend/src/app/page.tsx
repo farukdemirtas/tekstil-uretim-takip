@@ -196,6 +196,7 @@ export default function HomePage() {
   const [bulkExporting, setBulkExporting] = useState(false);
   const [bulkExportProgress, setBulkExportProgress] = useState<{ done: number; total: number } | null>(null);
   const [ekSayimOpen, setEkSayimOpen] = useState(false);
+  const [ekSayimSearch, setEkSayimSearch] = useState("");
   const [prevAvgEfficiency, setPrevAvgEfficiency] = useState<number | null>(null);
   const [secondaryRows, setSecondaryRows] = useState<ProductionRow[]>([]);
   const [secondaryModelLabel, setSecondaryModelLabel] = useState<string | null>(null);
@@ -597,9 +598,15 @@ export default function HomePage() {
 
   const uniquePersonnelCount = useMemo(() => countUniquePersonnel(rows), [rows]);
 
+  const ekSayimFilteredRows = useMemo(() => {
+    const q = ekSayimSearch.trim().toLocaleLowerCase("tr");
+    if (!q) return rows;
+    return rows.filter((r) => r.name.toLocaleLowerCase("tr").includes(q));
+  }, [rows, ekSayimSearch]);
+
   const ekSayimTeamSections = useMemo(
-    () => rowsByTeamSections(rows, teamMeta),
-    [rows, teamMeta]
+    () => rowsByTeamSections(ekSayimFilteredRows, teamMeta),
+    [ekSayimFilteredRows, teamMeta]
   );
 
   /** Başlangıç ve bitiş (dahil) arasındaki hafta içi günleri döner */
@@ -1270,6 +1277,7 @@ export default function HomePage() {
                 setEkSayimOpen((o) => {
                   const opening = !o;
                   if (opening) void refreshHedefStageTotals();
+                  else setEkSayimSearch("");
                   return opening;
                 });
               }}
@@ -1325,6 +1333,58 @@ export default function HomePage() {
               <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 {t("home.extraEntryDesc")}
               </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400 dark:text-slate-500">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
+                      <path d="M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15Z" stroke="currentColor" strokeWidth="1.75" />
+                      <path d="M16 16l4.5 4.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                    </svg>
+                  </span>
+                  <input
+                    id="ek-giris-personel-arama"
+                    type="search"
+                    value={ekSayimSearch}
+                    onChange={(e) => setEkSayimSearch(e.target.value)}
+                    placeholder={t("production.searchPlaceholder")}
+                    autoComplete="off"
+                    className="w-full rounded-xl border border-slate-200/90 bg-white py-2.5 pl-9 pr-9 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-400 focus:ring-2 focus:ring-teal-500/20 dark:border-slate-600/90 dark:bg-slate-800/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500 dark:focus:ring-teal-400/25"
+                  />
+                  {ekSayimSearch.trim() ? (
+                    <button
+                      type="button"
+                      onClick={() => setEkSayimSearch("")}
+                      className="absolute inset-y-0 right-1.5 my-auto flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                      aria-label={t("production.clearSearch")}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+                        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  ) : null}
+                </div>
+                <span
+                  className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold tabular-nums ${
+                    ekSayimSearch.trim()
+                      ? "bg-teal-50 text-teal-700 ring-1 ring-teal-200/80 dark:bg-teal-950/40 dark:text-teal-300 dark:ring-teal-800/50"
+                      : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                  }`}
+                >
+                  {ekSayimSearch.trim()
+                    ? t("production.peopleFiltered", { filtered: ekSayimFilteredRows.length, total: rows.length })
+                    : t("production.peopleBadge", { count: rows.length })}
+                </span>
+              </div>
+              {ekSayimSearch.trim() && ekSayimFilteredRows.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center dark:border-slate-700 dark:bg-slate-900/70">
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    {t("production.noSearchResults")}
+                  </p>
+                  <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
+                    {t("production.noSearchHint", { query: ekSayimSearch.trim() })}
+                  </p>
+                </div>
+              ) : (
               <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-surface dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100">
                 <table className="w-full min-w-[280px] border-collapse text-sm">
                   <thead className="bg-slate-800 text-white">
@@ -1400,6 +1460,7 @@ export default function HomePage() {
                   </tbody>
                 </table>
               </div>
+              )}
             </div>
           ) : null}
         </>
