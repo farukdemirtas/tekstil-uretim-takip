@@ -80,7 +80,7 @@ export const messages: Messages = {
     completed: "Completed",
     completedHint: "Target tracking: minimum of model stage row totals",
     extraEntry: "Extra entry",
-    extraEntryHint: "Extra entry is independent of normal production; only Screen 1 progress and the daily summary",
+    extraEntryHint: "Extra entry does not copy the main table. A quantity entered there is added to the same hour on the main entry.",
     copyRoster: "Copy to other days",
     copyRosterBusy: "Copying…",
     deleteAllWorkers: "Remove all workers",
@@ -179,7 +179,7 @@ export const messages: Messages = {
     targetTracking: "Target tracking",
     excelManual: "Excel / manual",
     extraEntryDesc:
-      "Time slots and extra entry are independent of the main production table. They are added only to Screen 1 overall progress and the daily summary.",
+      "Extra entry and the main table do not copy each other. A quantity entered in extra entry is added to the same hour on the main entry. Editing the main table does not change the extra-entry box.",
     dailySummary: "Daily summary",
     generalCompletedLabel: "Overall completed",
     analysisTapHint: "Tap or click a row to open",

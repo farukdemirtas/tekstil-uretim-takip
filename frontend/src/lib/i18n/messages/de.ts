@@ -80,7 +80,7 @@ export const messages: Messages = {
     completed: "Abgeschlossen",
     completedHint: "Zielverfolgung: Minimum der Modell-Stufenzeilen",
     extraEntry: "Zusatzeingabe",
-    extraEntryHint: "Zusatzeingabe ist unabhängig von der normalen Produktion; nur Bildschirm 1 und Tageszusammenfassung",
+    extraEntryHint: "Zusatzeingabe kopiert die Haupttabelle nicht. Die Menge wird zur gleichen Stunde der Haupteingabe addiert.",
     copyRoster: "Auf andere Tage kopieren",
     copyRosterBusy: "Wird kopiert…",
     deleteAllWorkers: "Alle Mitarbeiter entfernen",
@@ -178,7 +178,7 @@ export const messages: Messages = {
     targetTracking: "Zielverfolgung",
     excelManual: "Excel / manuell",
     extraEntryDesc:
-      "Zeitfenster und Zusatzeingabe sind von der Haupttabelle unabhängig. Sie zählen nur zum Gesamtfortschritt von Bildschirm 1 und zur Tageszusammenfassung.",
+      "Zusatzeingabe und Haupttabelle kopieren sich nicht. Eine Menge in der Zusatzeingabe wird zur gleichen Stunde der Haupteingabe addiert. Eine Änderung in der Haupttabelle ändert das Zusatzeingabefeld nicht.",
     dailySummary: "Tageszusammenfassung",
     generalCompletedLabel: "Gesamt abgeschlossen",
     analysisTapHint: "Zeile antippen oder anklicken zum Öffnen",

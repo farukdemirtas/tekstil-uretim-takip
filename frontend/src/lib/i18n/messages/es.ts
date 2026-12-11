@@ -80,7 +80,7 @@ export const messages: Messages = {
     completed: "Completado",
     completedHint: "Seguimiento de objetivo: mínimo de totales de etapas del modelo",
     extraEntry: "Entrada extra",
-    extraEntryHint: "La entrada extra es independiente de la producción normal; solo el avance de Pantalla 1 y el resumen diario",
+    extraEntryHint: "La entrada extra no copia la tabla principal. La cantidad se suma a la misma hora de la entrada principal.",
     copyRoster: "Copiar a otros días",
     copyRosterBusy: "Copiando…",
     deleteAllWorkers: "Eliminar todo el personal",
@@ -178,7 +178,7 @@ export const messages: Messages = {
     targetTracking: "Seguimiento de objetivo",
     excelManual: "Excel / manual",
     extraEntryDesc:
-      "Los tramos y la entrada extra son independientes de la tabla principal. Solo se suman al avance general de la Pantalla 1 y al resumen diario.",
+      "La entrada extra y la tabla principal no se copian. La cantidad escrita en la entrada extra se suma a la misma hora de la entrada principal. Cambiar la tabla principal no cambia la casilla extra.",
     dailySummary: "Resumen diario",
     generalCompletedLabel: "Completado general",
     analysisTapHint: "Toque o haga clic en una fila para abrir",

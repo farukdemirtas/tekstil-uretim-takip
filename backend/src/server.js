@@ -1605,12 +1605,17 @@ app.get("/api/production/day-meta", async (req, res) => {
 });
 
 app.put("/api/production/ek-slots", async (req, res) => {
-  const { workerId, date, slots } = req.body || {};
+  const { workerId, date, slots, hours } = req.body || {};
   if (!workerId || !date) {
     return res.status(400).json({ message: "workerId ve date zorunlu" });
   }
   try {
-    await upsertEkSlots({ workerId: Number(workerId), date: String(date), slots: slots || {} });
+    await upsertEkSlots({
+      workerId: Number(workerId),
+      date: String(date),
+      slots: slots || {},
+      hours: hours || null,
+    });
     res.json({ ok: true });
   } catch (error) {
     res.status(500).json({ message: "Ek giriş saatleri kaydedilemedi", error: String(error) });

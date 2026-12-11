@@ -992,13 +992,36 @@ const EK_SLOT_FIELDS = [
   ["ek_h1830", "ekH1830"],
 ];
 
-/** Ek giriş saat dilimleri. Normal saat sütunlarına ve ek_sayim sütununa dokunmaz. */
-export function upsertEkSlots({ workerId, date, slots }) {
+const MAIN_SLOT_FIELDS = [
+  "t1000",
+  "t1300",
+  "t1600",
+  "t1830",
+  "h0900",
+  "h1000",
+  "h1115",
+  "h1215",
+  "h1300",
+  "h1445",
+  "h1545",
+  "h1700",
+  "h1830",
+];
+
+/** Ek giriş saatleri kendi sütununda kalır; gönderilen ana saat değerleri de aynı satıra yazılır. */
+export function upsertEkSlots({ workerId, date, slots, hours }) {
   const wid = Number(workerId);
   const src = slots && typeof slots === "object" ? slots : {};
+  const hourSrc = hours && typeof hours === "object" ? hours : null;
   const z = (n) => Math.max(0, Math.floor(Number(n) || 0));
   const cols = EK_SLOT_FIELDS.map(([col]) => col);
   const vals = EK_SLOT_FIELDS.map(([, key]) => z(src[key]));
+  if (hourSrc) {
+    for (const col of MAIN_SLOT_FIELDS) {
+      cols.push(col);
+      vals.push(z(hourSrc[col]));
+    }
+  }
   const placeholders = cols.map(() => "?").join(", ");
   const updates = cols.map((col) => `${col} = excluded.${col}`).join(", ");
   return new Promise((resolve, reject) => {

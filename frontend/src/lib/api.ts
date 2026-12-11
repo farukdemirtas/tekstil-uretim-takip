@@ -784,6 +784,7 @@ export async function saveEkSlots(payload: {
   workerId: number;
   date: string;
   slots: Record<string, number>;
+  hours: Record<string, number>;
 }): Promise<void> {
   const response = await apiFetch(`${apiBase()}/production/ek-slots`, {
     method: "PUT",

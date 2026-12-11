@@ -547,7 +547,26 @@ export default function HomePage() {
     const snap = rowsRef.current.find((r) => r.workerId === workerId);
     if (!snap || snap.absentForDay) return;
     try {
-      await saveEkSlots({ workerId, date: dateStr, slots: ekSlotPayload(snap) });
+      await saveEkSlots({
+        workerId,
+        date: dateStr,
+        slots: ekSlotPayload(snap),
+        hours: {
+          t1000: snap.t1000,
+          t1300: snap.t1300,
+          t1600: snap.t1600,
+          t1830: snap.t1830,
+          h0900: snap.h0900,
+          h1000: snap.h1000,
+          h1115: snap.h1115,
+          h1215: snap.h1215,
+          h1300: snap.h1300,
+          h1445: snap.h1445,
+          h1545: snap.h1545,
+          h1700: snap.h1700,
+          h1830: snap.h1830,
+        },
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ek giriş saatleri kaydedilemedi");
       return;
@@ -560,7 +579,13 @@ export default function HomePage() {
     if (!target || target.absentForDay) return;
     const nextVal = Math.max(0, Math.floor(value) || 0);
     const ekField = ekSlotField(field);
-    const nextRows = rowsRef.current.map((row) => (row.workerId === workerId ? { ...row, [ekField]: nextVal } : row));
+    const prevEk = Math.max(0, Math.floor(Number(target[ekField]) || 0));
+    const prevMain = Math.max(0, Math.floor(Number(target[field]) || 0));
+    const nextMain = Math.max(0, prevMain + (nextVal - prevEk));
+    cancelProductionDebounce(workerId);
+    const nextRows = rowsRef.current.map((row) =>
+      row.workerId === workerId ? { ...row, [ekField]: nextVal, [field]: nextMain } : row
+    );
     rowsRef.current = nextRows;
     setRows(nextRows);
     const timers = ekSlotSaveTimersRef.current;

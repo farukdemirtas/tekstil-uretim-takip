@@ -80,7 +80,7 @@ export const messages: Messages = {
     completed: "Tamamlanan",
     completedHint: "Hedef Takip: modeldeki bölüm satırları toplamlarının minimumu",
     extraEntry: "Ek giriş",
-    extraEntryHint: "Ek giriş normal üretimden bağımsızdır; yalnızca Ekran 1 genel ilerleme ve Günlük Özet",
+    extraEntryHint: "Ek giriş ana tabloyu kopyalamaz. Ek girişe yazılan adet, ana girişteki aynı saate eklenir.",
     copyRoster: "Diğer günlere aktar",
     copyRosterBusy: "Aktarılıyor…",
     deleteAllWorkers: "Tüm personeli sil",
@@ -179,7 +179,7 @@ export const messages: Messages = {
     targetTracking: "Hedef Takip",
     excelManual: "Excel / manuel",
     extraEntryDesc:
-      "Saat dilimleri ve ek giriş, normal üretim tablosundan bağımsızdır. Yalnızca Ekran 1 genel ilerlemeye ve Günlük Özet’e eklenir.",
+      "Ek giriş ile ana tablo birbirini kopyalamaz. Ek girişe yazılan adet, ana girişteki aynı saate eklenir. Ana tablodaki değişiklik ek giriş kutusunu değiştirmez.",
     dailySummary: "Günlük Özet",
     generalCompletedLabel: "Genel tamamlanan",
     analysisTapHint: "Seçmek için satıra dokunun veya tıklayın",
