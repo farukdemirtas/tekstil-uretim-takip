@@ -543,8 +543,6 @@ export default function Ekran1IcerikPage() {
 
       if (isSingleDay && dayRows.length === 0) {
         items = [];
-        setAvgEfficiencyStats({ avg: 0, count: 0 });
-        setPrevAvgEfficiency(null);
       } else if (isSingleDay && dayRows.length > 0) {
         // TR bugünü: vardiya boyunca hep saatlik pencere (09:00 → son dolu ölçüm) / saat hedefi.
         // Dün aktif sayısı 0 iken eski "gün tamam" mantığı günlük formüle düşürüp sabah verisini gizliyordu.
@@ -583,13 +581,6 @@ export default function Ekran1IcerikPage() {
             };
           });
 
-        const avgStats = averageWorkerEfficiency(dayRows, prosesMap, useIntraday);
-        setAvgEfficiencyStats(avgStats);
-
-        const prevIso = previousWeekdayIso(endDate);
-        const prevRows = await getProduction(prevIso).catch(() => []);
-        const { avg: prevAvg } = averageWorkerEfficiency(prevRows, prosesMap, false);
-        setPrevAvgEfficiency(prevRows.length > 0 && avgStats.count > 0 ? prevAvg : null);
       } else {
         const todayActiveCount = isSingleDay ? rawCurrent.filter((w) => w.totalProduction > 0).length : 0;
         const yesterdayActiveCount = isSingleDay ? rawPrev.filter((w) => w.totalProduction > 0).length : 0;
@@ -632,13 +623,17 @@ export default function Ekran1IcerikPage() {
           };
         });
 
-        const avgAgg =
-          items.length > 0
-            ? Math.round(items.reduce((s, i) => s + i.efficiencyPct, 0) / items.length)
-            : 0;
-        setAvgEfficiencyStats({ avg: avgAgg, count: items.length });
-        setPrevAvgEfficiency(null);
       }
+
+      // Veri girişi üstündeki verimlilik ile aynı: seçili günün satırları, bugünse anlık saat penceresi.
+      const efficiencyRows = isSingleDay ? dayRows : await getProduction(endDate).catch(() => []);
+      const useIntradayEff = endDate === todayTurkey;
+      const avgStats = averageWorkerEfficiency(efficiencyRows, prosesMap, useIntradayEff);
+      setAvgEfficiencyStats(avgStats);
+      const prevIso = previousWeekdayIso(endDate);
+      const prevRows = await getProduction(prevIso).catch(() => []);
+      const { avg: prevAvg, count: prevCount } = averageWorkerEfficiency(prevRows, prosesMap, false);
+      setPrevAvgEfficiency(prevCount > 0 && avgStats.count > 0 ? prevAvg : null);
 
       items.sort((a, b) => b.efficiencyPct - a.efficiencyPct);
       const prodById =
