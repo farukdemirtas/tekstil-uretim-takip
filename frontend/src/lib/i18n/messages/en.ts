@@ -179,7 +179,7 @@ export const messages: Messages = {
     targetTracking: "Target tracking",
     excelManual: "Excel / manual",
     extraEntryDesc:
-      "When saved, stage totals and Overall completed in the Daily summary update instantly (production hours + these extra pieces). Hour totals in the main table and analytics are unchanged.",
+      "Time slots are the same record as the main production table. Extra entry is separate: it updates the daily summary and is not added to hour totals or analytics.",
     dailySummary: "Daily summary",
     generalCompletedLabel: "Overall completed",
     analysisTapHint: "Tap or click a row to open",

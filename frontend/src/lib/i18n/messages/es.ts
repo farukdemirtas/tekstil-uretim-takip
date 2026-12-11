@@ -178,7 +178,7 @@ export const messages: Messages = {
     targetTracking: "Seguimiento de objetivo",
     excelManual: "Excel / manual",
     extraEntryDesc:
-      "Al guardar, los totales de etapa y Completado general en el resumen diario se actualizan al instante (horas + piezas extra). Los totales horarios y análisis no cambian.",
+      "Los tramos horarios son el mismo registro que la tabla principal. La entrada extra es aparte: actualiza el resumen diario y no entra en totales horarios ni análisis.",
     dailySummary: "Resumen diario",
     generalCompletedLabel: "Completado general",
     analysisTapHint: "Toque o haga clic en una fila para abrir",

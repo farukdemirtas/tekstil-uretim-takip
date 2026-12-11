@@ -476,6 +476,15 @@ export default function HomePage() {
     }
   }
 
+  function cancelProductionDebounce(workerId: number) {
+    const timers = productionSaveTimersRef.current;
+    const prev = timers.get(workerId);
+    if (prev) {
+      clearTimeout(prev);
+      timers.delete(workerId);
+    }
+  }
+
   function cancelEkSayimDebounce(workerId: number) {
     const timers = ekSayimSaveTimersRef.current;
     const prev = timers.get(workerId);
@@ -503,9 +512,9 @@ export default function HomePage() {
     const target = rowsRef.current.find((row) => row.workerId === workerId);
     if (!target || target.absentForDay) return;
     const nextVal = Math.max(0, Math.floor(value) || 0);
-    setRows((prev) =>
-      prev.map((row) => (row.workerId === workerId ? { ...row, ekSayim: nextVal } : row))
-    );
+    const nextRows = rowsRef.current.map((row) => (row.workerId === workerId ? { ...row, ekSayim: nextVal } : row));
+    rowsRef.current = nextRows;
+    setRows(nextRows);
     const timers = ekSayimSaveTimersRef.current;
     const prevTimer = timers.get(workerId);
     if (prevTimer) clearTimeout(prevTimer);
@@ -548,10 +557,11 @@ export default function HomePage() {
   }
 
   function handleCellChange(workerId: number, field: ProductionSlotKey, value: number) {
-    const target = rows.find((row) => row.workerId === workerId);
+    const target = rowsRef.current.find((row) => row.workerId === workerId);
     if (!target || target.absentForDay) return;
 
-    const nextRows = rows.map((row) => (row.workerId === workerId ? { ...row, [field]: value } : row));
+    const nextRows = rowsRef.current.map((row) => (row.workerId === workerId ? { ...row, [field]: value } : row));
+    rowsRef.current = nextRows;
     setRows(nextRows);
 
     const timers = productionSaveTimersRef.current;
@@ -1386,18 +1396,27 @@ export default function HomePage() {
                 </div>
               ) : (
               <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-surface dark:border-slate-700/80 dark:bg-slate-900/90 dark:text-slate-100">
-                <table className="w-full min-w-[280px] border-collapse text-sm">
+                <table className="w-full min-w-[920px] border-collapse text-sm">
                   <thead className="bg-slate-800 text-white">
                     <tr>
-                      <th className="px-3 py-2.5 text-left text-sm font-bold">{t("workerForm.name")}</th>
-                      <th className="w-[5.5rem] px-2 py-2.5 text-center text-sm font-bold">{t("common.quantity")}</th>
+                      <th className="sticky left-0 z-10 bg-slate-800 px-3 py-2.5 text-left text-sm font-bold">{t("workerForm.name")}</th>
+                      {(isNewSlotLayout(selectedDate) ? NEW_SLOT_DEFS : LEGACY_SLOT_DEFS).map((slot) => (
+                        <th key={slot.key} className="w-[4.25rem] px-1 py-2.5 text-center text-xs font-bold">
+                          {slot.label}
+                        </th>
+                      ))}
+                      <th className="w-[5.5rem] border-l border-amber-300/40 bg-amber-700 px-2 py-2.5 text-center text-sm font-bold">
+                        {t("nav.extraEntry")}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {ekSayimTeamSections.map(({ team, teamRows }) => (
+                    {ekSayimTeamSections.map(({ team, teamRows }) => {
+                      const slotDefs = isNewSlotLayout(selectedDate) ? NEW_SLOT_DEFS : LEGACY_SLOT_DEFS;
+                      return (
                       <Fragment key={team}>
                         <tr className="bg-slate-200 dark:bg-slate-700">
-                          <td colSpan={2} className="px-3 py-2 text-left text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          <td colSpan={slotDefs.length + 2} className="px-3 py-2 text-left text-sm font-semibold text-slate-900 dark:text-slate-100">
                             {resolveTeamLabel(team)}
                           </td>
                         </tr>
@@ -1412,7 +1431,7 @@ export default function HomePage() {
                                   : "border-b border-slate-200 align-middle hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/50"
                               }
                             >
-                              <td className="px-3 py-2">
+                              <td className="sticky left-0 z-10 bg-white px-3 py-2 dark:bg-slate-900">
                                 <div className="flex items-center gap-2">
                                   <span
                                     className={`font-medium ${
@@ -1429,7 +1448,31 @@ export default function HomePage() {
                                 </div>
                                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{row.process}</p>
                               </td>
-                              <td className="px-2 py-1.5 text-center">
+                              {slotDefs.map((slot) => {
+                                const raw = Number(row[slot.key]) || 0;
+                                return (
+                                  <td key={slot.key} className="px-1 py-1.5 text-center">
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      step={1}
+                                      disabled={disabled}
+                                      value={raw > 0 ? raw : ""}
+                                      onChange={(e) => {
+                                        const n = e.target.value === "" ? 0 : Number(e.target.value);
+                                        handleCellChange(row.workerId, slot.key, Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
+                                      }}
+                                      onBlur={() => {
+                                        if (disabled) return;
+                                        cancelProductionDebounce(row.workerId);
+                                        void flushProductionSave(row.workerId);
+                                      }}
+                                      className="input-modern w-full max-w-[4rem] py-1.5 text-center text-sm tabular-nums disabled:cursor-not-allowed"
+                                    />
+                                  </td>
+                                );
+                              })}
+                              <td className="border-l border-amber-200 bg-amber-50/70 px-2 py-1.5 text-center dark:border-amber-900/50 dark:bg-amber-950/20">
                                 <input
                                   type="number"
                                   min={0}
@@ -1449,14 +1492,15 @@ export default function HomePage() {
                                     cancelEkSayimDebounce(row.workerId);
                                     void flushEkSayimSave(row.workerId);
                                   }}
-                                  className="input-modern w-full max-w-[5.5rem] py-1.5 text-center text-sm tabular-nums disabled:cursor-not-allowed"
+                                  className="input-modern w-full max-w-[5.5rem] border-amber-300 py-1.5 text-center text-sm tabular-nums disabled:cursor-not-allowed dark:border-amber-800"
                                 />
                               </td>
                             </tr>
                           );
                         })}
                       </Fragment>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

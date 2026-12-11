@@ -178,7 +178,7 @@ export const messages: Messages = {
     targetTracking: "Zielverfolgung",
     excelManual: "Excel / manuell",
     extraEntryDesc:
-      "Nach dem Speichern werden Stufen- und Gesamtabgeschlossen in der Tageszusammenfassung sofort aktualisiert (Produktionsstunden + Zusatzstück). Stundensummen und Analysen bleiben unverändert.",
+      "Zeitfenster sind derselbe Eintrag wie in der Haupttabelle. Zusatzeingabe ist getrennt: sie aktualisiert die Tageszusammenfassung und geht nicht in Stundensummen oder Analysen.",
     dailySummary: "Tageszusammenfassung",
     generalCompletedLabel: "Gesamt abgeschlossen",
     analysisTapHint: "Zeile antippen oder anklicken zum Öffnen",

@@ -179,7 +179,7 @@ export const messages: Messages = {
     targetTracking: "Hedef Takip",
     excelManual: "Excel / manuel",
     extraEntryDesc:
-      "Aşağıdaki adetler kaydedildiğinde alttaki Günlük Özet kutularındaki aşama toplamları ve Genel tamamlanan anında güncellenir (üretim saatleri + bu ek adetler). Ana tablodaki saat toplamı ve analizler buna göre değişmez.",
+      "Saat dilimleri ana üretim tablosuyla aynı kayıttır. Ek giriş ayrıdır: günlük özete eklenir, saat toplamına ve analizlere yazılmaz.",
     dailySummary: "Günlük Özet",
     generalCompletedLabel: "Genel tamamlanan",
     analysisTapHint: "Seçmek için satıra dokunun veya tıklayın",
