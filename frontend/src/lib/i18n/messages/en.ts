@@ -80,7 +80,7 @@ export const messages: Messages = {
     completed: "Completed",
     completedHint: "Target tracking: minimum of model stage row totals",
     extraEntry: "Extra entry",
-    extraEntryHint: "Extra entry (updates daily summary; not added to hour totals)",
+    extraEntryHint: "Extra entry is independent of normal production; only Screen 1 progress and the daily summary",
     copyRoster: "Copy to other days",
     copyRosterBusy: "Copying…",
     deleteAllWorkers: "Remove all workers",
@@ -179,7 +179,7 @@ export const messages: Messages = {
     targetTracking: "Target tracking",
     excelManual: "Excel / manual",
     extraEntryDesc:
-      "Time slots are the same record as the main production table. Extra entry is separate: it updates the daily summary and is not added to hour totals or analytics.",
+      "Time slots and extra entry are independent of the main production table. They are added only to Screen 1 overall progress and the daily summary.",
     dailySummary: "Daily summary",
     generalCompletedLabel: "Overall completed",
     analysisTapHint: "Tap or click a row to open",

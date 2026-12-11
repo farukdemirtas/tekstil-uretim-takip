@@ -80,7 +80,7 @@ export const messages: Messages = {
     completed: "Tamamlanan",
     completedHint: "Hedef Takip: modeldeki bölüm satırları toplamlarının minimumu",
     extraEntry: "Ek giriş",
-    extraEntryHint: "Ek giriş (günlük özete yansır; saat toplamına eklenmez)",
+    extraEntryHint: "Ek giriş normal üretimden bağımsızdır; yalnızca Ekran 1 genel ilerleme ve Günlük Özet",
     copyRoster: "Diğer günlere aktar",
     copyRosterBusy: "Aktarılıyor…",
     deleteAllWorkers: "Tüm personeli sil",
@@ -179,7 +179,7 @@ export const messages: Messages = {
     targetTracking: "Hedef Takip",
     excelManual: "Excel / manuel",
     extraEntryDesc:
-      "Saat dilimleri ana üretim tablosuyla aynı kayıttır. Ek giriş ayrıdır: günlük özete eklenir, saat toplamına ve analizlere yazılmaz.",
+      "Saat dilimleri ve ek giriş, normal üretim tablosundan bağımsızdır. Yalnızca Ekran 1 genel ilerlemeye ve Günlük Özet’e eklenir.",
     dailySummary: "Günlük Özet",
     generalCompletedLabel: "Genel tamamlanan",
     analysisTapHint: "Seçmek için satıra dokunun veya tıklayın",

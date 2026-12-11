@@ -25,6 +25,7 @@ import {
   copyRosterToFutureDates,
   saveProduction,
   saveEkSayim,
+  saveEkSlots,
   saveProductionBulk,
   setAuthToken,
   unhideWorkerForCalendarDay,
@@ -52,6 +53,8 @@ import {
 import {
   LEGACY_SLOT_DEFS,
   NEW_SLOT_DEFS,
+  ekSlotField,
+  ekSlotPayload,
   isNewSlotLayout,
   sumProductionRow,
   type ProductionSlotKey,
@@ -211,6 +214,7 @@ export default function HomePage() {
   const selectedDateRef = useRef(selectedDate);
   const productionSaveTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
   const ekSayimSaveTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+  const ekSlotSaveTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
 
   useEffect(() => {
     rowsRef.current = rows;
@@ -225,6 +229,8 @@ export default function HomePage() {
       productionSaveTimersRef.current.clear();
       ekSayimSaveTimersRef.current.forEach((t) => clearTimeout(t));
       ekSayimSaveTimersRef.current.clear();
+      ekSlotSaveTimersRef.current.forEach((t) => clearTimeout(t));
+      ekSlotSaveTimersRef.current.clear();
     };
   }, []);
 
@@ -458,7 +464,7 @@ export default function HomePage() {
   const PRODUCTION_SAVE_DEBOUNCE_MS = 320;
   const EK_SAYIM_SAVE_DEBOUNCE_MS = 400;
 
-  /** Sunucu `ek_sayim` + saat dilimlerini aynı aşama toplamında birleştirir; bu çağrı Günlük Özet’i bu toplamla doldurur. */
+  /** Ekran 1 genel ilerleme ve Günlük Özet’i yeniler. Ek giriş bu iki yere yazılır. */
   async function refreshHedefStageTotals() {
     const dateStr = selectedDateRef.current;
     const mid = activeModelIdRef.current;
@@ -523,6 +529,48 @@ export default function HomePage() {
       timers.delete(workerId);
       if (selectedDateRef.current !== scheduledDate) return;
       void flushEkSayimSave(workerId);
+    }, EK_SAYIM_SAVE_DEBOUNCE_MS);
+    timers.set(workerId, t);
+  }
+
+  function cancelEkSlotDebounce(workerId: number) {
+    const timers = ekSlotSaveTimersRef.current;
+    const prev = timers.get(workerId);
+    if (prev) {
+      clearTimeout(prev);
+      timers.delete(workerId);
+    }
+  }
+
+  async function flushEkSlotSave(workerId: number) {
+    const dateStr = selectedDateRef.current;
+    const snap = rowsRef.current.find((r) => r.workerId === workerId);
+    if (!snap || snap.absentForDay) return;
+    try {
+      await saveEkSlots({ workerId, date: dateStr, slots: ekSlotPayload(snap) });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ek giriş saatleri kaydedilemedi");
+      return;
+    }
+    await refreshHedefStageTotals();
+  }
+
+  function handleEkSlotChange(workerId: number, field: ProductionSlotKey, value: number) {
+    const target = rowsRef.current.find((row) => row.workerId === workerId);
+    if (!target || target.absentForDay) return;
+    const nextVal = Math.max(0, Math.floor(value) || 0);
+    const ekField = ekSlotField(field);
+    const nextRows = rowsRef.current.map((row) => (row.workerId === workerId ? { ...row, [ekField]: nextVal } : row));
+    rowsRef.current = nextRows;
+    setRows(nextRows);
+    const timers = ekSlotSaveTimersRef.current;
+    const prevTimer = timers.get(workerId);
+    if (prevTimer) clearTimeout(prevTimer);
+    const scheduledDate = selectedDate;
+    const t = setTimeout(() => {
+      timers.delete(workerId);
+      if (selectedDateRef.current !== scheduledDate) return;
+      void flushEkSlotSave(workerId);
     }, EK_SAYIM_SAVE_DEBOUNCE_MS);
     timers.set(workerId, t);
   }
@@ -1449,7 +1497,7 @@ export default function HomePage() {
                                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{row.process}</p>
                               </td>
                               {slotDefs.map((slot) => {
-                                const raw = Number(row[slot.key]) || 0;
+                                const raw = Number(row[ekSlotField(slot.key)]) || 0;
                                 return (
                                   <td key={slot.key} className="px-1 py-1.5 text-center">
                                     <input
@@ -1460,12 +1508,12 @@ export default function HomePage() {
                                       value={raw > 0 ? raw : ""}
                                       onChange={(e) => {
                                         const n = e.target.value === "" ? 0 : Number(e.target.value);
-                                        handleCellChange(row.workerId, slot.key, Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
+                                        handleEkSlotChange(row.workerId, slot.key, Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
                                       }}
                                       onBlur={() => {
                                         if (disabled) return;
-                                        cancelProductionDebounce(row.workerId);
-                                        void flushProductionSave(row.workerId);
+                                        cancelEkSlotDebounce(row.workerId);
+                                        void flushEkSlotSave(row.workerId);
                                       }}
                                       className="input-modern w-full max-w-[4rem] py-1.5 text-center text-sm tabular-nums disabled:cursor-not-allowed"
                                     />

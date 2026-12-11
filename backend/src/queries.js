@@ -12,8 +12,19 @@ const PRODUCTION_SUM_SQL =
   "COALESCE(p.h0900, 0) + COALESCE(p.h1000, 0) + COALESCE(p.h1115, 0) + COALESCE(p.h1215, 0) + " +
   "COALESCE(p.h1300, 0) + COALESCE(p.h1445, 0) + COALESCE(p.h1545, 0) + COALESCE(p.h1700, 0) + COALESCE(p.h1830, 0)";
 
-/** Hedef / günlük özet: saat dilimleri + mesai dışı ek sayım (analiz tarafları `PRODUCTION_SUM_SQL` ile kalmalı) */
-const HEDEF_PRODUCTION_LINE_SQL = `(${PRODUCTION_SUM_SQL} + COALESCE(p.ek_sayim, 0))`;
+/**
+ * Saatsiz ek giriş sütunu. Saat kutuları ana saate yazıldığı için burada tekrar toplanmaz.
+ * Yalnızca Ekran 1 genel ilerleme ve Günlük Özet’e eklenir.
+ */
+const EK_GIRIS_SQL = "COALESCE(p.ek_sayim, 0)";
+
+/** Normal üretim satırı. Ek giriş bu ifadeye girmez. */
+const HEDEF_PRODUCTION_LINE_SQL = `(${PRODUCTION_SUM_SQL})`;
+
+function progressLineSql(includeEk) {
+  if (!includeEk) return HEDEF_PRODUCTION_LINE_SQL;
+  return `(${PRODUCTION_SUM_SQL} + ${EK_GIRIS_SQL})`;
+}
 
 function hashPassword(password, salt) {
   return pbkdf2Sync(password, salt, 310000, 64, "sha512").toString("hex");
@@ -669,6 +680,19 @@ export function getDailyEntries(date) {
         COALESCE(p.h1700, 0) AS h1700,
         COALESCE(p.h1830, 0) AS h1830,
         COALESCE(p.ek_sayim, 0) AS ekSayim,
+        COALESCE(p.ek_t1000, 0) AS ekT1000,
+        COALESCE(p.ek_t1300, 0) AS ekT1300,
+        COALESCE(p.ek_t1600, 0) AS ekT1600,
+        COALESCE(p.ek_t1830, 0) AS ekT1830,
+        COALESCE(p.ek_h0900, 0) AS ekH0900,
+        COALESCE(p.ek_h1000, 0) AS ekH1000,
+        COALESCE(p.ek_h1115, 0) AS ekH1115,
+        COALESCE(p.ek_h1215, 0) AS ekH1215,
+        COALESCE(p.ek_h1300, 0) AS ekH1300,
+        COALESCE(p.ek_h1445, 0) AS ekH1445,
+        COALESCE(p.ek_h1545, 0) AS ekH1545,
+        COALESCE(p.ek_h1700, 0) AS ekH1700,
+        COALESCE(p.ek_h1830, 0) AS ekH1830,
         COALESCE(p.note, '') AS note,
         CASE WHEN EXISTS (
           SELECT 1 FROM worker_roster_day_hide h
@@ -952,6 +976,48 @@ export function upsertEntry(payload) {
   });
 }
 
+const EK_SLOT_FIELDS = [
+  ["ek_t1000", "ekT1000"],
+  ["ek_t1300", "ekT1300"],
+  ["ek_t1600", "ekT1600"],
+  ["ek_t1830", "ekT1830"],
+  ["ek_h0900", "ekH0900"],
+  ["ek_h1000", "ekH1000"],
+  ["ek_h1115", "ekH1115"],
+  ["ek_h1215", "ekH1215"],
+  ["ek_h1300", "ekH1300"],
+  ["ek_h1445", "ekH1445"],
+  ["ek_h1545", "ekH1545"],
+  ["ek_h1700", "ekH1700"],
+  ["ek_h1830", "ekH1830"],
+];
+
+/** Ek giriş saat dilimleri. Normal saat sütunlarına ve ek_sayim sütununa dokunmaz. */
+export function upsertEkSlots({ workerId, date, slots }) {
+  const wid = Number(workerId);
+  const src = slots && typeof slots === "object" ? slots : {};
+  const z = (n) => Math.max(0, Math.floor(Number(n) || 0));
+  const cols = EK_SLOT_FIELDS.map(([col]) => col);
+  const vals = EK_SLOT_FIELDS.map(([, key]) => z(src[key]));
+  const placeholders = cols.map(() => "?").join(", ");
+  const updates = cols.map((col) => `${col} = excluded.${col}`).join(", ");
+  return new Promise((resolve, reject) => {
+    db.run(
+      `
+      INSERT INTO production_entries (worker_id, production_date, ${cols.join(", ")})
+      VALUES (?, ?, ${placeholders})
+      ON CONFLICT(worker_id, production_date) DO UPDATE SET
+        ${updates}
+      `,
+      [wid, String(date), ...vals],
+      (err) => {
+        if (err) return reject(err);
+        resolve(true);
+      }
+    );
+  });
+}
+
 /** Sadece ek_sayim; saat dilimi upsert’leri `ek_sayim` sütununu değiştirmez. */
 export function upsertEkSayim({ workerId, date, ekSayim }) {
   const wid = Number(workerId);
@@ -1157,18 +1223,20 @@ export function upsertSecondaryNote({ workerId, date, modelId, note }) {
 
 /** Grup/proses bazlı basit toplam — ikinci model stage totals */
 export async function getSecondarySimpleTotals(date, modelId) {
-  const SUM_COLS = `COALESCE(p.h0900,0)+COALESCE(p.h1000,0)+COALESCE(p.h1115,0)+
+  const HOUR_SUM = `COALESCE(p.h0900,0)+COALESCE(p.h1000,0)+COALESCE(p.h1115,0)+
     COALESCE(p.h1215,0)+COALESCE(p.h1300,0)+COALESCE(p.h1445,0)+
-    COALESCE(p.h1545,0)+COALESCE(p.h1700,0)+COALESCE(p.h1830,0)+COALESCE(p.ek_sayim,0)`;
+    COALESCE(p.h1545,0)+COALESCE(p.h1700,0)+COALESCE(p.h1830,0)`;
+  const DAILY_SUM = `${HOUR_SUM}+COALESCE(p.ek_sayim,0)`;
 
   const teamRows = await dbAll("SELECT code, label FROM teams");
   const labelByCode = Object.fromEntries((teamRows || []).map((t) => [t.code, t.label]));
 
   /** production_entries_b'den belirli team+process için günlük toplam */
-  async function sumSecondaryForRow(teamCode, processName, arkaHalf) {
+  async function sumSecondaryForRow(teamCode, processName, arkaHalf, includeEk) {
     const mult = Number(arkaHalf) === 1 ? 0.5 : 1.0;
+    const expr = includeEk ? DAILY_SUM : HOUR_SUM;
     const row = await dbGet(
-      `SELECT COALESCE(SUM(${SUM_COLS}), 0) AS total
+      `SELECT COALESCE(SUM(${expr}), 0) AS total
        FROM production_entries_b p
        JOIN workers w ON w.id = p.worker_id
        WHERE p.production_date = ? AND p.model_id = ?
@@ -1197,13 +1265,13 @@ export async function getSecondarySimpleTotals(date, modelId) {
         teamCode: String(r.teamCode || ""),
         processName: String(r.processName || ""),
         teamLabel: labelByCode[r.teamCode] || String(r.teamCode || ""),
-        total: await sumSecondaryForRow(r.teamCode, r.processName, r.arkaHalf),
+        total: await sumSecondaryForRow(r.teamCode, r.processName, r.arkaHalf, false),
       });
     }
   } else {
     // Baseline yoksa grup toplamı döndür
     const rows = await dbAll(
-      `SELECT w.team, COALESCE(SUM(${SUM_COLS}), 0) AS total
+      `SELECT w.team, COALESCE(SUM(${HOUR_SUM}), 0) AS total
        FROM production_entries_b p
        JOIN workers w ON w.id = p.worker_id
        WHERE p.production_date = ? AND p.model_id = ?
@@ -1235,7 +1303,7 @@ export async function getSecondarySimpleTotals(date, modelId) {
       teamCode: String(r.teamCode || ""),
       processName: String(r.processName || ""),
       teamLabel: labelByCode[r.teamCode] || String(r.teamCode || ""),
-      total: await sumSecondaryForRow(r.teamCode, r.processName, r.arkaHalf),
+      total: await sumSecondaryForRow(r.teamCode, r.processName, r.arkaHalf, true),
     });
   }
 
@@ -1453,7 +1521,7 @@ async function resolveArkaHalfForTeamProcess(modelId, teamCode, processName) {
  * Seçilen aralıkta iş günü bazında genel tamamlanan (günün modeline göre).
  * processName dolu: o prosesin tüm bölümlerdeki toplamı.
  * Boş: genel minimum (hedef bölüm satırları).
- * Toplamlar saat dilimleri + ek giriş (ek_sayim) birleşimini içerir.
+ * Toplamlar normal saat dilimleridir. Ek giriş yalnızca Ekran 1 genel ilerleme ve Günlük Özet’tedir.
  */
 export async function getGenelTamamlananDailyTrend(startDate, endDate, options = {}) {
   const sd = String(startDate ?? "").trim();
@@ -1512,7 +1580,7 @@ export async function getGenelTamamlananDailyTrend(startDate, endDate, options =
     endDate: ed,
     processName: useProcessFilter ? processName : "",
     stageKey: stageFilter?.key ?? "",
-    includesEkSayim: true,
+    includesEkSayim: false,
     daily,
     summary: { total, avgPerDay, daysWithData, workdayCount },
   };
@@ -1623,13 +1691,13 @@ export function getRangeStageTotals(startDate, endDate) {
 
 const LEGACY_HEDEF_LABELS = ["Sağ ön", "Sol ön", "Yaka hazırlık", "Arka hazırlık", "Bitim"];
 
-function hedefLineSumSql() {
-  return HEDEF_PRODUCTION_LINE_SQL;
+function hedefLineSumSql(includeEk = false) {
+  return progressLineSql(includeEk);
 }
 
 /** Tek bölüm+proses satırı için tarih aralığı üretim toplamı (0.5 çarpan opsiyonel). */
-async function sumProductionForBaselineRow(startDate, endDate, teamCode, processName, halfFlag) {
-  const line = hedefLineSumSql();
+async function sumProductionForBaselineRow(startDate, endDate, teamCode, processName, halfFlag, includeEk = false) {
+  const line = hedefLineSumSql(includeEk);
   const hf = Number(halfFlag) === 1 ? 1 : 0;
   const row = await dbGet(
     `
@@ -1647,9 +1715,9 @@ async function sumProductionForBaselineRow(startDate, endDate, teamCode, process
   return Number(row?.total) || 0;
 }
 
-/** Proses adına göre tüm bölümlerdeki üretim toplamı (saat + ek giriş). */
+/** Proses adına göre tüm bölümlerdeki üretim toplamı (normal saatler; ek giriş yok). */
 async function sumProductionForProcessName(startDate, endDate, processName, modelId) {
-  const line = hedefLineSumSql();
+  const line = hedefLineSumSql(false);
   const pn = String(processName ?? "").trim();
   const mid =
     modelId != null && Number.isFinite(Number(modelId)) && Number(modelId) > 0 ? Number(modelId) : null;
@@ -1691,8 +1759,10 @@ async function sumProductionForProcessName(startDate, endDate, processName, mode
  *  modelId yok: prosesler tablosundaki hedef_* eşlemesi (klasik 5 satır).
  *  modelId var: modeldeki sıralı bölüm satırları (1…N).
  */
-export async function getHedefTakipStageTotals(startDate, endDate, modelId) {
-  const line = hedefLineSumSql();
+export async function getHedefTakipStageTotals(startDate, endDate, modelId, options = {}) {
+  const stageEk = options.stageEk === true;
+  const dailyEk = options.dailyEk !== false;
+  const line = hedefLineSumSql(stageEk);
   const mult = "(CASE WHEN COALESCE(pr.hedef_arka_half, 0) = 1 THEN 0.5 ELSE 1.0 END)";
   if (!modelId) {
     const row = await dbGet(
@@ -1739,7 +1809,7 @@ export async function getHedefTakipStageTotals(startDate, endDate, modelId) {
   );
   if (!baseRows.length) {
     // Modelin henüz bölüm satırı yoksa eski (hedef_metric) yaklaşımına düş
-    return getHedefTakipStageTotals(startDate, endDate, null);
+    return getHedefTakipStageTotals(startDate, endDate, null, options);
   }
   const teamRows = await dbAll("SELECT code, label FROM teams");
   const labelByCode = Object.fromEntries((teamRows || []).map((t) => [t.code, t.label]));
@@ -1751,7 +1821,8 @@ export async function getHedefTakipStageTotals(startDate, endDate, modelId) {
       endDate,
       r.teamCode,
       r.processName,
-      Number(r.arkaHalf) === 1
+      Number(r.arkaHalf) === 1,
+      stageEk
     );
     stages.push({
       sortOrder: Number(r.sortOrder) || 0,
@@ -1775,7 +1846,8 @@ export async function getHedefTakipStageTotals(startDate, endDate, modelId) {
       endDate,
       r.teamCode,
       r.processName,
-      Number(r.arkaHalf) === 1
+      Number(r.arkaHalf) === 1,
+      dailyEk
     );
     dailySummaryStages.push({
       sortOrder: Number(r.sortOrder) || 0,
@@ -1893,8 +1965,9 @@ export async function getEkran1GenelIlerleme(date, modelId) {
 
   const rangeStart = dataStartDate <= date ? dataStartDate : String(date);
   const rangeEnd = await getModelCumulativeRangeEnd(mid, rangeStart, date);
-  const cumulative = await getHedefTakipStageTotals(rangeStart, rangeEnd, mid);
-  const todayRes = await getHedefTakipStageTotals(date, date, mid);
+  const ekOpts = { stageEk: true, dailyEk: true };
+  const cumulative = await getHedefTakipStageTotals(rangeStart, rangeEnd, mid, ekOpts);
+  const todayRes = await getHedefTakipStageTotals(date, date, mid, ekOpts);
 
   const cStages = cumulative.stages ?? [];
   const tStages = todayRes.stages ?? [];
@@ -5060,7 +5133,7 @@ export function getTeamComparisonData({ team1, team2, startDate, endDate }) {
     return Promise.reject(new Error("İki farklı bölüm seçin"));
   }
 
-  const sumLine = `${PRODUCTION_SUM_SQL} + COALESCE(p.ek_sayim, 0)`;
+  const sumLine = PRODUCTION_SUM_SQL;
   const slotChunks = [
     `COALESCE(SUM(p.t1000), 0) + COALESCE(SUM(p.h0900), 0) + COALESCE(SUM(p.h1000), 0)`,
     `COALESCE(SUM(p.t1300), 0) + COALESCE(SUM(p.h1115), 0) + COALESCE(SUM(p.h1215), 0) + COALESCE(SUM(p.h1300), 0)`,
@@ -5165,7 +5238,7 @@ export function getTeamComparisonData({ team1, team2, startDate, endDate }) {
 
 /** İki tarih aralığının tamamında bölüm + fabrika üretimi */
 export function getDualRangeFactoryTotals(range1Start, range1End, range2Start, range2End) {
-  const sumLine = `${PRODUCTION_SUM_SQL} + COALESCE(p.ek_sayim, 0)`;
+  const sumLine = PRODUCTION_SUM_SQL;
   const ranges = [
     { key: "r1", s: range1Start, e: range1End },
     { key: "r2", s: range2Start, e: range2End },
@@ -5236,7 +5309,7 @@ export function getDualRangeFactoryTotals(range1Start, range1End, range2Start, r
 
 /** Haftalık özet için: bölüm toplamları, model kullanımı, düşük verimlilik (genel dk hedefleri) */
 export async function gatherWeeklyBriefingPayload(startIso, endIso) {
-  const sumLine = `${PRODUCTION_SUM_SQL} + COALESCE(p.ek_sayim, 0)`;
+  const sumLine = PRODUCTION_SUM_SQL;
 
   const teamTotals = await new Promise((resolve, reject) => {
     db.all(

@@ -31,8 +31,22 @@ export type ProductionRow = {
   h1545: number;
   h1700: number;
   h1830: number;
-  /** Mesai / ek süre sayımı — hedef & günlük özet toplamına eklenir; saatlik analizde yok. */
+  /** Mesai dışı tek adet. Normal saatlerden bağımsız; yalnızca Ekran 1 genel ilerleme ve Günlük Özet. */
   ekSayim: number;
+  /** Ek giriş panelindeki saat dilimleri. Normal saat kutularıyla aynı kayda yazılmaz. */
+  ekT1000?: number;
+  ekT1300?: number;
+  ekT1600?: number;
+  ekT1830?: number;
+  ekH0900?: number;
+  ekH1000?: number;
+  ekH1115?: number;
+  ekH1215?: number;
+  ekH1300?: number;
+  ekH1445?: number;
+  ekH1545?: number;
+  ekH1700?: number;
+  ekH1830?: number;
   /** Bu takvim günü sahada yok (satır soluk; üretim hücreleri kapalı) */
   absentForDay?: boolean;
   /** Personele özel not / açıklama (gün bazlı) */

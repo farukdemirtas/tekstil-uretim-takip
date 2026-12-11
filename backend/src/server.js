@@ -50,6 +50,7 @@ import {
   upsertEntry,
   upsertWorkerNote,
   upsertEkSayim,
+  upsertEkSlots,
   getProductionEntrySlots,
   getTeams,
   getProcesses,
@@ -1600,6 +1601,19 @@ app.get("/api/production/day-meta", async (req, res) => {
     res.json(meta);
   } catch (error) {
     res.status(500).json({ message: "Gün ürün bilgisi alınamadı", error: String(error) });
+  }
+});
+
+app.put("/api/production/ek-slots", async (req, res) => {
+  const { workerId, date, slots } = req.body || {};
+  if (!workerId || !date) {
+    return res.status(400).json({ message: "workerId ve date zorunlu" });
+  }
+  try {
+    await upsertEkSlots({ workerId: Number(workerId), date: String(date), slots: slots || {} });
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ message: "Ek giriş saatleri kaydedilemedi", error: String(error) });
   }
 });
 

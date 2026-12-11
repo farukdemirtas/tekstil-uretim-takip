@@ -240,6 +240,34 @@ export function initDb() {
             }
           );
         }
+        /* Ek giriş paneli: normal saat sütunlarından bağımsız adetler */
+        const ekSlotCols = [
+          "ek_t1000",
+          "ek_t1300",
+          "ek_t1600",
+          "ek_t1830",
+          "ek_h0900",
+          "ek_h1000",
+          "ek_h1115",
+          "ek_h1215",
+          "ek_h1300",
+          "ek_h1445",
+          "ek_h1545",
+          "ek_h1700",
+          "ek_h1830",
+        ];
+        for (const col of ekSlotCols) {
+          if (names.has(col)) continue;
+          db.run(`ALTER TABLE production_entries ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`, (e) => {
+            if (e) {
+              const msg = String(e.message || e);
+              if (!msg.toLowerCase().includes("duplicate column")) {
+                // eslint-disable-next-line no-console
+                console.error(`[tekstil-db] production_entries ${col} migration:`, msg);
+              }
+            }
+          });
+        }
       });
     });
 

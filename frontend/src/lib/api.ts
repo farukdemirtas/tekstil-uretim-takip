@@ -549,6 +549,19 @@ function parseProductionRow(raw: unknown): ProductionRow | null {
     h1700: z("h1700"),
     h1830: z("h1830"),
     ekSayim: z("ekSayim"),
+    ekT1000: z("ekT1000"),
+    ekT1300: z("ekT1300"),
+    ekT1600: z("ekT1600"),
+    ekT1830: z("ekT1830"),
+    ekH0900: z("ekH0900"),
+    ekH1000: z("ekH1000"),
+    ekH1115: z("ekH1115"),
+    ekH1215: z("ekH1215"),
+    ekH1300: z("ekH1300"),
+    ekH1445: z("ekH1445"),
+    ekH1545: z("ekH1545"),
+    ekH1700: z("ekH1700"),
+    ekH1830: z("ekH1830"),
     absentForDay: absentForDay || undefined,
     note: typeof o.note === "string" && o.note ? o.note : undefined,
   };
@@ -765,6 +778,19 @@ export async function saveProduction(payload: {
     body: JSON.stringify(payload)
   });
   if (!response.ok) throw new Error("Üretim kaydedilemedi");
+}
+
+export async function saveEkSlots(payload: {
+  workerId: number;
+  date: string;
+  slots: Record<string, number>;
+}): Promise<void> {
+  const response = await apiFetch(`${apiBase()}/production/ek-slots`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw new Error("Ek giriş saatleri kaydedilemedi");
 }
 
 export async function saveEkSayim(payload: { workerId: number; date: string; ekSayim: number }): Promise<void> {

@@ -29,6 +29,37 @@ export type NewSlotKey = (typeof NEW_SLOT_DEFS)[number]["key"];
 export type LegacySlotKey = (typeof LEGACY_SLOT_DEFS)[number]["key"];
 export type ProductionSlotKey = NewSlotKey | LegacySlotKey;
 
+const EK_SLOT_FIELD = {
+  t1000: "ekT1000",
+  t1300: "ekT1300",
+  t1600: "ekT1600",
+  t1830: "ekT1830",
+  h0900: "ekH0900",
+  h1000: "ekH1000",
+  h1115: "ekH1115",
+  h1215: "ekH1215",
+  h1300: "ekH1300",
+  h1445: "ekH1445",
+  h1545: "ekH1545",
+  h1700: "ekH1700",
+  h1830: "ekH1830",
+} as const;
+
+export type EkSlotField = (typeof EK_SLOT_FIELD)[ProductionSlotKey];
+
+export function ekSlotField(key: ProductionSlotKey): EkSlotField {
+  return EK_SLOT_FIELD[key];
+}
+
+export function ekSlotPayload(row: ProductionRow): Record<EkSlotField, number> {
+  const out = {} as Record<EkSlotField, number>;
+  for (const key of Object.keys(EK_SLOT_FIELD) as ProductionSlotKey[]) {
+    const field = EK_SLOT_FIELD[key];
+    out[field] = Math.max(0, Math.floor(Number(row[field]) || 0));
+  }
+  return out;
+}
+
 export function isNewSlotLayout(dateIso: string): boolean {
   return dateIso >= PRODUCTION_SLOT_CUTOFF;
 }

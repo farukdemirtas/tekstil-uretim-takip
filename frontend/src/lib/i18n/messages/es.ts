@@ -80,7 +80,7 @@ export const messages: Messages = {
     completed: "Completado",
     completedHint: "Seguimiento de objetivo: mínimo de totales de etapas del modelo",
     extraEntry: "Entrada extra",
-    extraEntryHint: "Entrada extra (actualiza resumen diario; no se suma a horas)",
+    extraEntryHint: "La entrada extra es independiente de la producción normal; solo el avance de Pantalla 1 y el resumen diario",
     copyRoster: "Copiar a otros días",
     copyRosterBusy: "Copiando…",
     deleteAllWorkers: "Eliminar todo el personal",
@@ -178,7 +178,7 @@ export const messages: Messages = {
     targetTracking: "Seguimiento de objetivo",
     excelManual: "Excel / manual",
     extraEntryDesc:
-      "Los tramos horarios son el mismo registro que la tabla principal. La entrada extra es aparte: actualiza el resumen diario y no entra en totales horarios ni análisis.",
+      "Los tramos y la entrada extra son independientes de la tabla principal. Solo se suman al avance general de la Pantalla 1 y al resumen diario.",
     dailySummary: "Resumen diario",
     generalCompletedLabel: "Completado general",
     analysisTapHint: "Toque o haga clic en una fila para abrir",
