@@ -92,7 +92,7 @@ export default function PersonnelNamesSection() {
     try {
       const buf = await f.arrayBuffer();
       const XLSX = await loadXlsx();
-      const wb = XLSX.read(buf, { type: "array", cellDates: true });
+      const wb = XLSX.read(buf, { type: "array", cellDates: false });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       if (!sheet) {
         setExcelMsg("Sayfa bulunamadı.");

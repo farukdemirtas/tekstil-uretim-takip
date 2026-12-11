@@ -8,10 +8,13 @@ const COL_L_TARIH = 11;
 
 export function parseCellToIsoDate(v: unknown, xlsxMod?: typeof XLSX): string | null {
   if (v == null || v === "") return null;
+  // SheetJS cellDates, yerel saatte Excel gününden bir gün geri kayar (01.01 → 31.12).
+  // Sayıyı Excel seri tarihinden oku; Date gelirse yerel farkı geri ekle.
   if (v instanceof Date && !Number.isNaN(v.getTime())) {
-    const y = v.getFullYear();
-    const m = String(v.getMonth() + 1).padStart(2, "0");
-    const d = String(v.getDate()).padStart(2, "0");
+    const corrected = new Date(v.getTime() - v.getTimezoneOffset() * 60_000);
+    const y = corrected.getUTCFullYear();
+    const m = String(corrected.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(corrected.getUTCDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
   if (typeof v === "number" && Number.isFinite(v)) {
