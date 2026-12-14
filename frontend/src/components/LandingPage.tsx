@@ -6,28 +6,18 @@ type LandingPageProps = {
   onLogin: () => void;
 };
 
-const FLOW = [
-  { title: "landing.flow1Title", body: "landing.flow1Body" },
-  { title: "landing.flow2Title", body: "landing.flow2Body" },
-  { title: "landing.flow3Title", body: "landing.flow3Body" },
-  { title: "landing.flow4Title", body: "landing.flow4Body" },
-] as const;
-
-const SECTIONS = [
-  { title: "landing.productionTitle", body: "landing.productionBody", more: "landing.productionBody2" },
-  { title: "landing.extraTitle", body: "landing.extraBody", more: "landing.extraBody2" },
-  { title: "landing.targetTitle", body: "landing.targetBody", more: "landing.targetBody2" },
-  { title: "landing.screensTitle", body: "landing.screensBody", more: "landing.screensBody2" },
-  { title: "landing.analysisTitle", body: "landing.analysisBody", more: "landing.analysisBody2" },
-  { title: "landing.controlTitle", body: "landing.controlBody", more: "landing.controlBody2" },
-  { title: "landing.peopleTitle", body: "landing.peopleBody", more: "landing.peopleBody2" },
-] as const;
+const HOURS = ["09:00", "10:00", "11:15", "13:00", "15:45", "18:30"];
+const ROWS = [
+  { name: "Hat A", values: [42, 38, 40, 36, 44, 28] },
+  { name: "Hat B", values: [35, 41, 33, 39, 37, 22] },
+  { name: "Bitim", values: [18, 22, 20, 24, 19, 14] },
+];
 
 function Logo() {
   return (
     <img
       src="/logo.png"
-      alt="Yeşil İmaj Tekstil"
+      alt=""
       width={48}
       height={48}
       className="h-12 w-12 rounded-xl bg-white object-contain p-1"
@@ -41,20 +31,95 @@ function Logo() {
   );
 }
 
+function Frame({ src, alt }: { src: string; alt: string }) {
+  return (
+    <div className="overflow-hidden rounded-3xl border border-white/10 shadow-2xl shadow-black/40">
+      <img src={src} alt={alt} className="h-full w-full object-cover" />
+    </div>
+  );
+}
+
+function HourBoard() {
+  return (
+    <div className="overflow-hidden rounded-3xl border border-white/10 bg-slate-900/80 shadow-2xl shadow-black/40">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <span className="text-xs font-bold uppercase tracking-widest text-teal-300">09:00 — 18:30</span>
+        <span className="rounded-full bg-teal-500/20 px-2 py-0.5 text-[11px] font-semibold text-teal-200">adet</span>
+      </div>
+      <div className="overflow-x-auto p-3">
+        <table className="w-full min-w-[28rem] border-collapse text-left text-xs">
+          <thead>
+            <tr className="text-slate-400">
+              <th className="px-2 py-2 font-semibold"> </th>
+              {HOURS.map((hour) => (
+                <th key={hour} className="px-2 py-2 text-center font-semibold">
+                  {hour}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ROWS.map((row) => (
+              <tr key={row.name} className="border-t border-white/5">
+                <td className="px-2 py-2 font-semibold text-slate-200">{row.name}</td>
+                {row.values.map((value, index) => (
+                  <td key={HOURS[index]} className="px-1 py-2 text-center">
+                    <span className="inline-flex min-w-9 justify-center rounded-lg bg-white/10 px-2 py-1 tabular-nums text-slate-100">
+                      {value}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function ProgressBoard() {
+  const stages = [
+    { label: "Sağ ön", pct: 86 },
+    { label: "Yaka", pct: 74 },
+    { label: "Arka", pct: 61 },
+    { label: "Bitim", pct: 48 },
+  ];
+  return (
+    <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-5 shadow-2xl shadow-black/40">
+      <p className="text-xs font-bold uppercase tracking-widest text-teal-300">Genel ilerleme</p>
+      <p className="mt-2 text-4xl font-black tabular-nums text-white">
+        2.480 <span className="text-lg font-semibold text-slate-400">/ 4.200</span>
+      </p>
+      <div className="mt-5 space-y-3">
+        {stages.map((stage) => (
+          <div key={stage.label}>
+            <div className="mb-1 flex justify-between text-xs text-slate-300">
+              <span>{stage.label}</span>
+              <span className="tabular-nums">{stage.pct}%</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-teal-400" style={{ width: `${stage.pct}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function LandingPage({ onLogin }: LandingPageProps) {
   const { t } = useI18n();
 
   return (
     <div className="relative min-h-screen bg-slate-950 text-white">
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[42rem] bg-[radial-gradient(ellipse_120%_80%_at_50%_-10%,rgba(20,184,166,0.32),transparent)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[48rem] bg-[radial-gradient(ellipse_90%_60%_at_70%_-10%,rgba(20,184,166,0.28),transparent)]"
         aria-hidden
       />
-      <div className="pointer-events-none absolute -left-32 top-40 h-96 w-96 rounded-full bg-teal-500/15 blur-3xl" aria-hidden />
-      <div className="pointer-events-none absolute -right-24 top-[70rem] h-96 w-96 rounded-full bg-emerald-600/10 blur-3xl" aria-hidden />
 
       <header className="sticky top-0 z-20 border-b border-white/10 bg-slate-950/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Logo />
             <div>
@@ -72,65 +137,154 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-5xl px-4 pb-16 sm:px-6">
-        <section className="py-14 sm:py-20">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-300">{t("app.productionSystem")}</p>
-          <h1 className="mt-4 max-w-3xl text-3xl font-black leading-tight tracking-tight sm:text-5xl">{t("landing.title")}</h1>
-          <div className="mt-6 max-w-3xl space-y-4 text-base leading-relaxed text-slate-300 sm:text-lg">
-            <p>{t("landing.lead")}</p>
-            <p>{t("landing.lead2")}</p>
+      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <section className="grid items-center gap-10 py-12 lg:grid-cols-2 lg:py-16">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-teal-300">{t("app.productionSystem")}</p>
+            <h1 className="mt-4 text-3xl font-black leading-tight tracking-tight sm:text-5xl">{t("landing.title")}</h1>
+            <div className="mt-6 space-y-4 text-base leading-relaxed text-slate-300">
+              <p>{t("landing.lead")}</p>
+              <p>{t("landing.lead2")}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onLogin}
+              className="mt-8 rounded-2xl bg-white px-6 py-3 text-base font-bold text-slate-950 shadow-xl transition hover:bg-teal-50"
+            >
+              {t("landing.login")}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onLogin}
-            className="mt-8 rounded-2xl bg-white px-6 py-3 text-base font-bold text-slate-950 shadow-xl transition hover:bg-teal-50"
-          >
-            {t("landing.login")}
-          </button>
+          <Frame src="/landing/hero.jpg" alt={t("landing.title")} />
         </section>
 
         <section className="border-t border-white/10 py-14">
           <h2 className="text-2xl font-black tracking-tight sm:text-3xl">{t("landing.flowTitle")}</h2>
           <p className="mt-3 max-w-3xl text-base leading-relaxed text-slate-300">{t("landing.flowIntro")}</p>
-          <ol className="mt-8 space-y-4">
-            {FLOW.map((step, index) => (
-              <li key={step.title} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 sm:p-6">
-                <div className="flex gap-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-500 text-sm font-black text-slate-950">
-                    {index + 1}
-                  </span>
-                  <div>
-                    <h3 className="text-lg font-bold">{t(step.title)}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-300 sm:text-base">{t(step.body)}</p>
+          <div className="mt-8 grid gap-5 lg:grid-cols-3">
+            <article className="flex flex-col rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-500 text-sm font-black text-slate-950">1</span>
+              <h3 className="mt-4 text-lg font-bold">{t("landing.flow1Title")}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-300">{t("landing.flow1Body")}</p>
+              <ul className="mt-5 space-y-2 text-sm">
+                {["Dikim hattı", "Yaka hazırlık", "Bitim"].map((name) => (
+                  <li key={name} className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2">
+                    <span>{name}</span>
+                    <span className="text-xs font-semibold text-teal-300">kadroda</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+            <article className="flex flex-col rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-500 text-sm font-black text-slate-950">2</span>
+              <h3 className="mt-4 text-lg font-bold">{t("landing.flow2Title")}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-300">{t("landing.flow2Body")}</p>
+              <div className="mt-5 grid grid-cols-3 gap-2">
+                {HOURS.map((hour, index) => (
+                  <div key={hour} className="rounded-xl bg-white/5 px-2 py-2 text-center">
+                    <p className="text-[10px] font-semibold text-slate-400">{hour}</p>
+                    <p className="mt-1 text-sm font-black tabular-nums">{ROWS[0].values[index]}</p>
                   </div>
-                </div>
-              </li>
-            ))}
-          </ol>
+                ))}
+              </div>
+            </article>
+            <article className="flex flex-col rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-500 text-sm font-black text-slate-950">3</span>
+              <h3 className="mt-4 text-lg font-bold">{t("landing.flow4Title")}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-300">{t("landing.flow4Body")}</p>
+              <div className="mt-5">
+                <ProgressBoard />
+              </div>
+            </article>
+          </div>
         </section>
 
-        <div className="space-y-0">
-          {SECTIONS.map((section) => (
-            <section key={section.title} className="border-t border-white/10 py-12">
-              <h2 className="text-2xl font-black tracking-tight">{t(section.title)}</h2>
-              <div className="mt-4 max-w-3xl space-y-4 text-sm leading-relaxed text-slate-300 sm:text-base">
-                <p>{t(section.body)}</p>
-                <p>{t(section.more)}</p>
-              </div>
-            </section>
-          ))}
-        </div>
+        <section className="grid items-center gap-8 border-t border-white/10 py-14 lg:grid-cols-2">
+          <HourBoard />
+          <div>
+            <h2 className="text-2xl font-black tracking-tight">{t("landing.productionTitle")}</h2>
+            <div className="mt-4 space-y-4 text-base leading-relaxed text-slate-300">
+              <p>{t("landing.productionBody")}</p>
+              <p>{t("landing.productionBody2")}</p>
+            </div>
+          </div>
+        </section>
 
-        <section className="mt-4 rounded-3xl border border-teal-400/30 bg-teal-500/10 px-6 py-10 sm:px-10">
-          <h2 className="text-2xl font-black tracking-tight">{t("landing.closingTitle")}</h2>
-          <p className="mt-4 max-w-3xl text-base leading-relaxed text-slate-200">{t("landing.closingBody")}</p>
-          <button
-            type="button"
-            onClick={onLogin}
-            className="mt-6 rounded-2xl bg-teal-500 px-6 py-3 text-base font-bold text-slate-950 transition hover:bg-teal-400"
-          >
-            {t("landing.login")}
-          </button>
+        <section className="grid items-center gap-8 border-t border-white/10 py-14 lg:grid-cols-2">
+          <div>
+            <h2 className="text-2xl font-black tracking-tight">{t("landing.targetTitle")}</h2>
+            <div className="mt-4 space-y-4 text-base leading-relaxed text-slate-300">
+              <p>{t("landing.targetBody")}</p>
+              <p>{t("landing.targetBody2")}</p>
+            </div>
+          </div>
+          <div className="space-y-4">
+            <ProgressBoard />
+            <Frame src="/landing/pack.jpg" alt={t("landing.targetTitle")} />
+          </div>
+        </section>
+
+        <section className="grid items-center gap-8 border-t border-white/10 py-14 lg:grid-cols-2">
+          <Frame src="/landing/screen.jpg" alt={t("landing.screensTitle")} />
+          <div>
+            <h2 className="text-2xl font-black tracking-tight">{t("landing.screensTitle")}</h2>
+            <div className="mt-4 space-y-4 text-base leading-relaxed text-slate-300">
+              <p>{t("landing.screensBody")}</p>
+              <p>{t("landing.screensBody2")}</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid items-center gap-8 border-t border-white/10 py-14 lg:grid-cols-2">
+          <div>
+            <h2 className="text-2xl font-black tracking-tight">{t("landing.analysisTitle")}</h2>
+            <div className="mt-4 space-y-4 text-base leading-relaxed text-slate-300">
+              <p>{t("landing.analysisBody")}</p>
+              <p>{t("landing.analysisBody2")}</p>
+            </div>
+          </div>
+          <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-5">
+            <p className="text-xs font-bold uppercase tracking-widest text-teal-300">{t("landing.analysisTitle")}</p>
+            <div className="mt-6 flex h-48 items-end gap-3">
+              {[46, 62, 58, 74, 69, 88, 81].map((height) => (
+                <div key={height} className="flex-1 rounded-t-lg bg-gradient-to-t from-teal-700 to-teal-300" style={{ height: `${height}%` }} />
+              ))}
+            </div>
+            <div className="mt-3 flex justify-between text-[11px] text-slate-400">
+              <span>Pzt</span>
+              <span>Sal</span>
+              <span>Çar</span>
+              <span>Per</span>
+              <span>Cum</span>
+              <span>Pzt</span>
+              <span>Sal</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid items-center gap-8 border-t border-white/10 py-14 lg:grid-cols-2">
+          <Frame src="/landing/inspect.jpg" alt={t("landing.controlTitle")} />
+          <div>
+            <h2 className="text-2xl font-black tracking-tight">{t("landing.controlTitle")}</h2>
+            <div className="mt-4 space-y-4 text-base leading-relaxed text-slate-300">
+              <p>{t("landing.controlBody")}</p>
+              <p>{t("landing.controlBody2")}</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-4 overflow-hidden rounded-3xl border border-teal-400/30 bg-teal-500/10 lg:grid lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="px-6 py-10 sm:px-10">
+            <h2 className="text-2xl font-black tracking-tight">{t("landing.closingTitle")}</h2>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-200">{t("landing.closingBody")}</p>
+            <button
+              type="button"
+              onClick={onLogin}
+              className="mt-6 rounded-2xl bg-teal-500 px-6 py-3 text-base font-bold text-slate-950 transition hover:bg-teal-400"
+            >
+              {t("landing.login")}
+            </button>
+          </div>
+          <img src="/landing/hero.jpg" alt="" className="hidden h-full w-full object-cover lg:block" />
         </section>
 
         <footer className="mt-10 border-t border-white/10 py-6 text-sm text-slate-400">{t("landing.footer")}</footer>

@@ -78,7 +78,7 @@ export const messages: Messages = {
     flow4Body: "Günün kayıtları hedefteki bölüm satırlarına ve günlük özet proseslerine dağıtılır. Genel tamamlanan, modeldeki aşamaların en geride kalanına göre hesaplanır. Ekran 1’deki ortalama verimlilik, veri girişindeki o günün anlık verimliliğiyle aynı sayıdır. TV ekranları bu özeti atölyede büyük puntoda gösterir.",
     productionTitle: "Günlük veri girişi",
     productionBody: "Ana sayfa, seçilen iş gününün üretim tablosudur. Personel bölüm bölüm gruplanır, her satırda proses ve saat kutuları vardır. Adet yazıldıkça kayıt sunucuya gider. Excel ile dışa aktarma, toplu aktarma ve yönetici için içe aktarma aynı günün verisiyle çalışır.",
-    productionBody2: "Aynı güne ikinci bir model de açılabilir. İkinci modelin adetleri ana tablodan ayrı durur, kendi saat kutuları ve kendi ek girişi vardır. Günlük özette ve ekranlarda birinci modelden ayrılır.",
+    productionBody2: "Aynı güne ikinci bir model de açılabilir. İkinci modelin adetleri ana tablodan ayrı durur ve kendi saat kutuları vardır. Günlük özette ve ekranlarda birinci modelden ayrılır.",
     extraTitle: "Ek giriş ne işe yarar",
     extraBody: "Mesai dışı ya da ana tabloya ayrıca yazılmak istenen adetler ek giriş panelinden girilir. Panelde personel araması vardır. Saat kutuları ana üretim saatleriyle aynı etiketleri taşır ama kendi kaydıdır. Yazılan adet ana girişteki ilgili saati etkiler; iki ekran birbirinin aynısı olarak değişmez.",
     extraBody2: "Sağdaki tek ek giriş sütunu saatsizdir. Saat toplamına, verimlilik analizine ve saat kırılımlarına yazılmaz. Etkisi Ekran 1 genel ilerleme ile Günlük Özet üzerindedir.",
@@ -98,7 +98,7 @@ export const messages: Messages = {
     peopleBody: "Güncel personel listesi isim havuzunu belirler. Listede olmayan eski isimler havuzdan düşer; üretim geçmişi silinmez. Doğum günü, Excel’deki takvim gününde kutlanır, bir gün önce değil.",
     peopleBody2: "Giriş yapan herkes aynı ekranı görmez. Veri girişi, analiz, ekran ve ayar yetkileri kullanıcıya göre açılır. Yönetici personel, model, proses ve kullanıcıları ayarlardan düzenler.",
     closingTitle: "Kayıtlar tek günde toplanır",
-    closingBody: "Saat kutusu, ek giriş, hedef, ekran ve analiz ayrı programlar değildir. Hepsi seçilen iş gününün üretim satırına bağlıdır. Giriş yaptıktan sonra takvimden günü seçip veriye devam edersiniz.",
+    closingBody: "Saat kutuları, hedef, ekran ve analiz ayrı programlar değildir. Hepsi seçilen iş gününün üretim satırına bağlıdır. Giriş yaptıktan sonra takvimden günü seçip veriye devam edersiniz.",
     footer: "Yeşil İmaj Tekstil",
   },
   nav: {
