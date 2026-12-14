@@ -71,7 +71,7 @@ export const messages: Messages = {
     flow1Title: "The day’s model and roster",
     flow1Body: "Data entry starts with the product and model worked that day. People are listed by section and process. Someone who is not on the floor is marked for that day: their quantity boxes close, and older days stay. The selected day’s roster can be copied to later workdays, including the production figures.",
     flow2Title: "Quantities by time slot",
-    flow2Body: "From 21 April 2026 the table has boxes for 09:00, 10:00, 11:15, 12:15, 13:00, 14:45, 15:45, 17:00, and 18:30. Older dates keep the 10:00, 13:00, 16:00, and 18:30 layout. Each box is that person’s output in that interval. The row total is the sum of the boxes, and efficiency uses that total.",
+    flow2Body: "The table has boxes for 09:00, 10:00, 11:15, 12:15, 13:00, 14:45, 15:45, 17:00, and 18:30. Each box is that person’s output in that interval. The row total is the sum of the boxes, and efficiency uses that total.",
     flow3Title: "Extra entry stays separate",
     flow3Body: "The extra-entry screen is not a copy of the main table. A quantity typed there is added on top of the same hour in the main table. Later edits on the main table do not change the extra-entry box. Lowering the extra-entry number subtracts the same difference from the main table. The extra-entry column on the right is not written into an hour box; it is added to the daily summary and to Screen 1 overall progress.",
     flow4Title: "Summary, target, and screens",

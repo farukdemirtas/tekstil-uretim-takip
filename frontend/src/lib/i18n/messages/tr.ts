@@ -71,7 +71,7 @@ export const messages: Messages = {
     flow1Title: "Günün modeli ve kadro",
     flow1Body: "Veri girişinde önce o gün çalışılan ürün ve model seçilir. Personel, bölüm ve prosesine göre listelenir. Sahada olmayan kişi o gün için işaretlenir; üretim kutuları kapanır, geçmiş günlerin kaydı silinmez. İsterseniz seçili günün kadrosu sonraki iş günlerine, üretim rakamlarıyla birlikte aktarılır.",
     flow2Title: "Saat dilimli adet girişi",
-    flow2Body: "21 Nisan 2026 ve sonrasındaki günlerde tablo 09:00, 10:00, 11:15, 12:15, 13:00, 14:45, 15:45, 17:00 ve 18:30 kutularından oluşur. Daha eski tarihlerde 10:00, 13:00, 16:00 ve 18:30 düzeni durur. Her kutu o personelin o aralıkta çıkardığı adettir. Satır toplamı bu kutuların toplamıdır ve verimlilik hesabı da bu toplamdan gider.",
+    flow2Body: "Tablo 09:00, 10:00, 11:15, 12:15, 13:00, 14:45, 15:45, 17:00 ve 18:30 kutularından oluşur. Her kutu o personelin o aralıkta çıkardığı adettir. Satır toplamı bu kutuların toplamıdır ve verimlilik hesabı da bu toplamdan gider.",
     flow3Title: "Ek giriş, ana tablodan ayrı",
     flow3Body: "Ek giriş ekranı ana tablonun kopyası değildir. Oraya yazılan saat adedi, ana tablodaki aynı saatin üstüne eklenir. Ana tabloda sonradan değişiklik yaparsanız ek giriş kutusu durur. Ek girişteki sayıyı düşürürseniz ana tablodan da aynı fark düşer. Sağdaki ek giriş sütunu ise saat kutusuna yazılmaz; günlük özete ve Ekran 1 genel ilerlemeye eklenir.",
     flow4Title: "Özet, hedef ve ekranlar",

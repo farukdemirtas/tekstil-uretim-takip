@@ -71,7 +71,7 @@ export const messages: Messages = {
     flow1Title: "Modelo y plantilla del día",
     flow1Body: "La entrada empieza por el producto y el modelo de ese día. El personal se lista por sección y proceso. Quien no está en el taller se marca ese día: sus casillas se cierran y los días anteriores permanecen. La plantilla puede copiarse a jornadas posteriores, con las cantidades.",
     flow2Title: "Cantidades por franja",
-    flow2Body: "Desde el 21 de abril de 2026 la tabla tiene casillas de 09:00, 10:00, 11:15, 12:15, 13:00, 14:45, 15:45, 17:00 y 18:30. Las fechas anteriores conservan 10:00, 13:00, 16:00 y 18:30. Cada casilla es la producción de esa persona en ese tramo. El total de la fila es la suma de las casillas, y la eficiencia usa ese total.",
+    flow2Body: "La tabla tiene casillas de 09:00, 10:00, 11:15, 12:15, 13:00, 14:45, 15:45, 17:00 y 18:30. Cada casilla es la producción de esa persona en ese tramo. El total de la fila es la suma de las casillas, y la eficiencia usa ese total.",
     flow3Title: "La entrada extra queda aparte",
     flow3Body: "La pantalla de entrada extra no es una copia de la tabla principal. La cantidad escrita allí se suma a la misma hora de la tabla principal. Un cambio posterior en la tabla principal no modifica la casilla extra. Si baja la cantidad extra, la misma diferencia baja en la tabla principal. La columna extra de la derecha no se escribe en una hora; se suma al resumen diario y al avance general de la Pantalla 1.",
     flow4Title: "Resumen, objetivo y pantallas",

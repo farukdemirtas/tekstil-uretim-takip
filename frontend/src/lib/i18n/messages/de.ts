@@ -71,7 +71,7 @@ export const messages: Messages = {
     flow1Title: "Modell und Besetzung des Tages",
     flow1Body: "Die Eingabe beginnt mit dem Produkt und Modell dieses Tages. Personen stehen nach Bereich und Prozess. Wer nicht in der Werkstatt ist, wird für diesen Tag markiert: die Mengenfelder schließen, ältere Tage bleiben. Die Besetzung kann auf spätere Arbeitstage kopiert werden, einschließlich der Produktionszahlen.",
     flow2Title: "Mengen nach Zeitfenster",
-    flow2Body: "Ab dem 21. April 2026 hat die Tabelle Felder für 09:00, 10:00, 11:15, 12:15, 13:00, 14:45, 15:45, 17:00 und 18:30. Ältere Tage behalten 10:00, 13:00, 16:00 und 18:30. Jedes Feld ist die Menge dieser Person in diesem Abschnitt. Die Zeilensumme ist die Summe der Felder, und die Effizienz nutzt diese Summe.",
+    flow2Body: "Die Tabelle hat Felder für 09:00, 10:00, 11:15, 12:15, 13:00, 14:45, 15:45, 17:00 und 18:30. Jedes Feld ist die Menge dieser Person in diesem Abschnitt. Die Zeilensumme ist die Summe der Felder, und die Effizienz nutzt diese Summe.",
     flow3Title: "Zusatzeingabe bleibt getrennt",
     flow3Body: "Die Zusatzeingabe ist keine Kopie der Haupttabelle. Eine dort geschriebene Menge wird zur gleichen Stunde der Haupttabelle addiert. Spätere Änderungen in der Haupttabelle lassen das Zusatzfeld stehen. Wird die Zusatzmenge gesenkt, fällt dieselbe Differenz in der Haupttabelle. Die rechte Zusatzspalte schreibt nicht in ein Stundenfeld; sie zählt zur Tageszusammenfassung und zum Gesamtfortschritt von Bildschirm 1.",
     flow4Title: "Zusammenfassung, Ziel und Bildschirme",
