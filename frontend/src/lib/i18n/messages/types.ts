@@ -55,6 +55,25 @@ export type Messages = {
     submit: string;
     submitting: string;
     failed: string;
+    backToIntro: string;
+  };
+  landing: {
+    kicker: string;
+    title: string;
+    lead: string;
+    login: string;
+    featuresTitle: string;
+    productionTitle: string;
+    productionBody: string;
+    targetTitle: string;
+    targetBody: string;
+    screensTitle: string;
+    screensBody: string;
+    analysisTitle: string;
+    analysisBody: string;
+    controlTitle: string;
+    controlBody: string;
+    footer: string;
   };
   nav: {
     analysis: string;

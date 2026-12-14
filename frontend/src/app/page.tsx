@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import AdminPanel, { type HedefStageTotals } from "@/components/AdminPanel";
+import LandingPage from "@/components/LandingPage";
 import LoginForm from "@/components/LoginForm";
 import ProductionTable from "@/components/ProductionTable";
 import WorkerForm from "@/components/WorkerForm";
@@ -153,6 +154,7 @@ function rowsByTeamSections(
 export default function HomePage() {
   const { t } = useI18n();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
   const [currentUser, setCurrentUser] = useState<string>("");
   const [role, setRole] = useState<string>("data_entry");
   const [selectedDate, setSelectedDate] = useState<string>(todayWeekdayIso());
@@ -452,6 +454,7 @@ export default function HomePage() {
     clearStoredPermissions();
     setCurrentUser("");
     setRole("data_entry");
+    setShowLogin(false);
     setIsAuthenticated(false);
     setRows([]);
   }
@@ -1136,7 +1139,8 @@ export default function HomePage() {
   }
 
   if (!isAuthenticated) {
-    return <LoginForm onLogin={handleLogin} />;
+    if (!showLogin) return <LandingPage onLogin={() => setShowLogin(true)} />;
+    return <LoginForm onLogin={handleLogin} onBack={() => setShowLogin(false)} />;
   }
 
   const canDataEntry = isAdminRole() || hasPermission("anaSayfaVeriGirisi");

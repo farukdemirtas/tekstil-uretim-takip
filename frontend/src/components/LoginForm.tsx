@@ -5,9 +5,10 @@ import { useI18n } from "@/components/I18nProvider";
 
 type LoginFormProps = {
   onLogin: (payload: { username: string; password: string }) => Promise<void>;
+  onBack?: () => void;
 };
 
-export default function LoginForm({ onLogin }: LoginFormProps) {
+export default function LoginForm({ onLogin, onBack }: LoginFormProps) {
   const { t } = useI18n();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -49,6 +50,15 @@ export default function LoginForm({ onLogin }: LoginFormProps) {
 
       <div className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4 py-12 sm:px-6">
         <div className="w-full max-w-[420px]">
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="mb-4 text-sm font-semibold text-teal-200 transition hover:text-white"
+            >
+              ← {t("login.backToIntro")}
+            </button>
+          ) : null}
           {/* Kart */}
           <div className="rounded-3xl border border-white/10 bg-white/[0.07] p-px shadow-2xl shadow-teal-950/50 backdrop-blur-xl dark:border-white/10">
             <div className="rounded-[calc(1.5rem-1px)] bg-white/95 px-8 py-10 dark:bg-slate-900/95 sm:px-10 sm:py-12">
