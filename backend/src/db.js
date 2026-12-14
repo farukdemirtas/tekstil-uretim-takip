@@ -918,9 +918,18 @@ export function initDb() {
         AND secondary_packaging_target > 0
     `);
 
-    // ek_sayim: optik ve ütü için elle girilen ek adet (saat toplamına eklenir)
+    // ek_sayim: bugünkü ek adet (saat toplamına ve ekrandaki bugünkü sayıya eklenir)
     db.run(
       "ALTER TABLE utu_paket_slots ADD COLUMN ek_sayim INTEGER NOT NULL DEFAULT 0",
+      () => {}
+    );
+    // ek_once: önceki günlere ait fark (yalnızca oturum toplamı; bugünkü ekran sayısı değil)
+    db.run(
+      "ALTER TABLE utu_paket_slots ADD COLUMN ek_once INTEGER NOT NULL DEFAULT 0",
+      () => {}
+    );
+    db.run(
+      "ALTER TABLE utu_paket_slots_b ADD COLUMN ek_once INTEGER NOT NULL DEFAULT 0",
       () => {}
     );
 

@@ -227,8 +227,10 @@ export type UtuPaketDayPayload = {
   /** Ayarlar → Ütü-paket için uygula ile atanan model */
   utuPaketModel?: UtuPaketModelRef | null;
   stages: Record<UtuPaketStage, UtuPaketSlots>;
-  /** Optik ve ütü için saat toplamına eklenen ek adet */
+  /** Bugünkü ek adet: saat toplamına ve ekrandaki bugünkü sayıya eklenir */
   stageEkSayim?: Partial<Record<UtuPaketStage, number>>;
+  /** Önceki günlere ait fark: yalnızca oturum toplamına eklenir */
+  stageEkOnce?: Partial<Record<UtuPaketStage, number>>;
   beden: Record<string, number>;
   /** Manuel paketleme: saat dilimi başına beden girişi */
   paketlemeSlotBeden?: UtuPaketSlotBedenGrid;
@@ -373,8 +375,10 @@ export function normalizeUtuPaketPayload(raw: UtuPaketDayPayload): UtuPaketDayPa
     }
   }
   const stageEkSayim: Partial<Record<UtuPaketStage, number>> = {};
+  const stageEkOnce: Partial<Record<UtuPaketStage, number>> = {};
   for (const st of UTU_PAKET_STAGES) {
     stageEkSayim[st] = Math.max(0, Math.floor(Number(raw.stageEkSayim?.[st]) || 0));
+    stageEkOnce[st] = Math.max(0, Math.floor(Number(raw.stageEkOnce?.[st]) || 0));
   }
   const beden = emptyUtuPaketBeden();
   for (const code of UTU_PAKET_ALL_SIZE_CODES) {
@@ -410,6 +414,7 @@ export function normalizeUtuPaketPayload(raw: UtuPaketDayPayload): UtuPaketDayPa
       : null,
     stages,
     stageEkSayim,
+    stageEkOnce,
     beden,
     paketlemeSlotBeden,
     paketlemeEkBeden,

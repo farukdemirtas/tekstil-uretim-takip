@@ -2205,13 +2205,13 @@ app.get("/api/utu-paket/ekran1-summary", requireAnyPermission(["ekran1", "utuPak
 });
 
 app.put("/api/utu-paket", requirePermission("utuPaket"), async (req, res) => {
-  const { date, stages, beden, packagingTarget, stageEkSayim, modelReferenceDate, paketlemeSlotBeden, paketlemeEkBeden } = req.body || {};
+  const { date, stages, beden, packagingTarget, stageEkSayim, stageEkOnce, modelReferenceDate, paketlemeSlotBeden, paketlemeEkBeden } = req.body || {};
   if (!date) return res.status(400).json({ message: "date zorunlu" });
   try {
-    await saveUtuPaketDay(String(date), { stages, beden, packagingTarget, stageEkSayim, modelReferenceDate, paketlemeSlotBeden, paketlemeEkBeden });
+    await saveUtuPaketDay(String(date), { stages, beden, packagingTarget, stageEkSayim, stageEkOnce, modelReferenceDate, paketlemeSlotBeden, paketlemeEkBeden });
     logActivity(req, "utu_paket_kaydet", "utu_paket_slots", {
       date: String(date),
-      ...buildUtuPaketLogSummaryFromPayload({ stages, beden, stageEkSayim, paketlemeSlotBeden, paketlemeEkBeden }),
+      ...buildUtuPaketLogSummaryFromPayload({ stages, beden, stageEkSayim, stageEkOnce, paketlemeSlotBeden, paketlemeEkBeden }),
     });
     void bumpEkranRefreshSignal().catch(() => {});
     return res.json({ ok: true });
@@ -2316,19 +2316,20 @@ app.get("/api/utu-paket-b", requirePermission("utuPaket"), async (req, res) => {
 });
 
 app.put("/api/utu-paket-b", requirePermission("utuPaket"), async (req, res) => {
-  const { date, modelId, stages, beden, stageEkSayim, packagingTarget } = req.body || {};
+  const { date, modelId, stages, beden, stageEkSayim, stageEkOnce, packagingTarget } = req.body || {};
   if (!date || !modelId) return res.status(400).json({ message: "date ve modelId zorunlu" });
   try {
     await saveUtuPaketSecondaryDay(String(date), Number(modelId), {
       stages,
       beden,
       stageEkSayim,
+      stageEkOnce,
       packagingTarget,
     });
     logActivity(req, "utu_paket_ikinci_kaydet", "utu_paket_slots_b", {
       date: String(date),
       modelId: Number(modelId),
-      ...buildUtuPaketLogSummaryFromPayload({ stages, beden, stageEkSayim }),
+      ...buildUtuPaketLogSummaryFromPayload({ stages, beden, stageEkSayim, stageEkOnce }),
     });
     void bumpEkranRefreshSignal().catch(() => {});
     res.json({ ok: true });

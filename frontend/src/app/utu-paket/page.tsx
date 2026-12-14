@@ -20,6 +20,7 @@ import {
 import type { DayProductMeta } from "@/lib/api";
 import { clampToWeekdayIso, todayIsoTurkey, todayWeekdayIso } from "@/lib/businessCalendar";
 import { hasPermission, isAdminRole } from "@/lib/permissions";
+import { EkAdetFields } from "@/components/utu-paket/EkAdetFields";
 import UtuPaketAnalysis from "@/components/utu-paket/UtuPaketAnalysis";
 import SecondaryUtuPaketPanel from "@/components/utu-paket/SecondaryUtuPaketPanel";
 import {
@@ -581,6 +582,7 @@ export default function UtuPaketPage() {
         stages: payload.stages,
         beden: payload.beden,
         stageEkSayim: payload.stageEkSayim,
+        stageEkOnce: payload.stageEkOnce,
       });
       setData(payload);
       setDirty(false);
@@ -646,6 +648,18 @@ export default function UtuPaketPage() {
       const next = {
         ...prev,
         stageEkSayim: { ...prev.stageEkSayim, [stage]: v },
+      };
+      scheduleSave(next);
+      return next;
+    });
+  }
+
+  function setEkOnce(stage: UtuPaketStage, raw: string) {
+    const v = Math.max(0, parseInt(raw, 10) || 0);
+    setData((prev) => {
+      const next = {
+        ...prev,
+        stageEkOnce: { ...prev.stageEkOnce, [stage]: v },
       };
       scheduleSave(next);
       return next;
@@ -1095,35 +1109,18 @@ export default function UtuPaketPage() {
               ))}
             </div>
 
-            {ekSayimOpen && (() => {
-              const ekVal = data.stageEkSayim?.paketleme ?? 0;
-              return (
-              <div className="mt-4 border-t border-slate-200/80 pt-4 dark:border-slate-700/80">
-                <p className="mb-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  Ek adet saatlik tabloya eklenerek paketleme günlük toplamını günceller.
-                </p>
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      inputMode="numeric"
-                      className="w-28 rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-center text-xl font-bold tabular-nums text-slate-900 shadow-inner ring-1 ring-slate-200/80 focus:ring-2 focus:ring-emerald-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:ring-slate-600"
-                      value={ekVal || ""}
-                      onChange={(e) => setEkSayim("paketleme", e.target.value)}
-                      aria-label="Paketleme ek adet"
-                    />
-                    <span className="text-sm text-slate-500 dark:text-slate-400">adet</span>
-                  </label>
-                  <p className="text-sm tabular-nums text-slate-600 dark:text-slate-300">
-                    Saatlik: {sumUtuPaketSlots(data.stages.paketleme).toLocaleString("tr-TR")} + ek:{" "}
-                    {ekVal.toLocaleString("tr-TR")} ={" "}
-                    <strong>{stageTotals.paketleme.toLocaleString("tr-TR")}</strong>
-                  </p>
-                </div>
-              </div>
-              );
-            })()}
+            {ekSayimOpen ? (
+              <EkAdetFields
+                tone="emerald"
+                stageLabel="Paketleme"
+                slotSum={sumUtuPaketSlots(data.stages.paketleme)}
+                todayValue={data.stageEkSayim?.paketleme ?? 0}
+                priorValue={data.stageEkOnce?.paketleme ?? 0}
+                dailyTotal={stageTotals.paketleme}
+                onTodayChange={(raw) => setEkSayim("paketleme", raw)}
+                onPriorChange={(raw) => setEkOnce("paketleme", raw)}
+              />
+            ) : null}
 
             <div className="mt-4 border-t border-slate-200/80 pt-4 dark:border-slate-700/80">
               <p className="mb-2 text-xs font-semibold text-slate-500">Gün içi dağılım</p>
@@ -1480,38 +1477,20 @@ export default function UtuPaketPage() {
             ))}
           </div>
 
-          {(activeStage === "optik" || activeStage === "utu") && ekSayimOpen && (() => {
-            const ekStage = activeStage;
-            const ekVal = data.stageEkSayim?.[ekStage] ?? 0;
-            return (
-              <div className="border-t border-slate-200/80 bg-slate-50/40 px-5 py-4 dark:border-slate-700/80 dark:bg-slate-800/20">
-                <p className="mb-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  Aşağıdaki ek adet saatlik tabloya eklenerek günlük toplamı günceller.
-                  Ana tablodaki saat dilimleri değişmez.
-                </p>
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      inputMode="numeric"
-                      className="w-28 rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-center text-xl font-bold tabular-nums text-slate-900 shadow-inner ring-1 ring-slate-200/80 focus:ring-2 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:ring-slate-600"
-                      value={ekVal || ""}
-                      onChange={(e) => setEkSayim(ekStage, e.target.value)}
-                      aria-label={`${meta.label} ek adet`}
-                    />
-                    <span className="text-sm text-slate-500 dark:text-slate-400">adet</span>
-                  </label>
-                  {ekVal > 0 && (
-                    <p className="text-xs text-teal-600 dark:text-teal-400">
-                      Saatlik: {sumUtuPaketSlots(data.stages[activeStage]).toLocaleString("tr-TR")} + ek: {ekVal.toLocaleString("tr-TR")} ={" "}
-                      <strong>{stageTotals[activeStage].toLocaleString("tr-TR")}</strong>
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
+          {(activeStage === "optik" || activeStage === "utu") && ekSayimOpen ? (
+            <div className="bg-slate-50/40 px-5 py-4 dark:bg-slate-800/20">
+              <EkAdetFields
+                tone="teal"
+                stageLabel={meta.label}
+                slotSum={sumUtuPaketSlots(data.stages[activeStage])}
+                todayValue={data.stageEkSayim?.[activeStage] ?? 0}
+                priorValue={data.stageEkOnce?.[activeStage] ?? 0}
+                dailyTotal={stageTotals[activeStage]}
+                onTodayChange={(raw) => setEkSayim(activeStage, raw)}
+                onPriorChange={(raw) => setEkOnce(activeStage, raw)}
+              />
+            </div>
+          ) : null}
 
           <div className="border-t border-slate-200/80 px-5 py-4 dark:border-slate-700/80">
             <p className="mb-2 text-xs font-semibold text-slate-500">Gün içi dağılım</p>

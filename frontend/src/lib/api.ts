@@ -1942,7 +1942,7 @@ export async function saveUtuPaket(
     Partial<
       Pick<
         UtuPaketDayPayload,
-        "beden" | "packagingTarget" | "stageEkSayim" | "modelReferenceDate" | "paketlemeSlotBeden" | "paketlemeEkBeden"
+        "beden" | "packagingTarget" | "stageEkSayim" | "stageEkOnce" | "modelReferenceDate" | "paketlemeSlotBeden" | "paketlemeEkBeden"
       >
     >
 ): Promise<void> {
@@ -2054,6 +2054,7 @@ export async function saveUtuPaketSecondary(payload: {
   stages: UtuPaketDayPayload["stages"];
   beden?: UtuPaketDayPayload["beden"];
   stageEkSayim?: UtuPaketDayPayload["stageEkSayim"];
+  stageEkOnce?: UtuPaketDayPayload["stageEkOnce"];
   packagingTarget?: number;
 }): Promise<void> {
   const res = await apiFetch(`${apiBase()}/utu-paket-b`, {

@@ -736,6 +736,7 @@ export default function UtuPaketEkran5({ dateIso, embedded = false }: Props) {
       const meta = upm
         ? { productName: upm.productName, productModel: upm.productModel, modelId: upm.modelId }
         : null;
+      // Bugünkü ek (stageEkSayim) ekranda görünür. Daha önce (stageEkOnce) yalnızca dönem toplamına gider.
       const todayOptik = sumUtuPaketSlots(data.stages.optik) + Math.max(0, Math.floor(Number(data.stageEkSayim?.optik) || 0));
       const todayUtu = sumUtuPaketSlots(data.stages.utu) + Math.max(0, Math.floor(Number(data.stageEkSayim?.utu) || 0));
       const todayPaketManual =

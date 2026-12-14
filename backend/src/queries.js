@@ -3982,6 +3982,7 @@ export function buildProductionSlotsLogFields(values) {
 export function buildUtuPaketLogSummaryFromPayload(body) {
   const stagesIn = body?.stages && typeof body.stages === "object" ? body.stages : {};
   const ekIn = body?.stageEkSayim && typeof body.stageEkSayim === "object" ? body.stageEkSayim : {};
+  const ekOnceIn = body?.stageEkOnce && typeof body.stageEkOnce === "object" ? body.stageEkOnce : {};
   const bedenIn = body?.beden && typeof body.beden === "object" ? body.beden : {};
   const slotBedenIn =
     body?.paketlemeSlotBeden && typeof body.paketlemeSlotBeden === "object"
@@ -4005,8 +4006,9 @@ export function buildUtuPaketLogSummaryFromPayload(body) {
       }
     }
     const ek = Math.max(0, Math.floor(Number(ekIn[stage]) || 0));
-    if (slotSum > 0 || ek > 0) {
-      stages[stage] = { slots, ek, total: slotSum + ek };
+    const ekOnce = Math.max(0, Math.floor(Number(ekOnceIn[stage]) || 0));
+    if (slotSum > 0 || ek > 0 || ekOnce > 0) {
+      stages[stage] = { slots, ek, ekOnce, total: slotSum + ek };
     }
   }
 
@@ -5712,7 +5714,7 @@ export async function getUtuPaketEkran1Summary(date) {
 export function getUtuPaketDay(date) {
   return new Promise((resolve, reject) => {
     db.all(
-      `SELECT stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim
+      `SELECT stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim, ek_once
        FROM utu_paket_slots WHERE production_date = ?`,
       [date],
       (slotErr, slotRows) => {
@@ -5736,10 +5738,12 @@ export function getUtuPaketDay(date) {
                     if (slotBedenErr) return reject(slotBedenErr);
                 const stages = {};
                 const stageEkSayim = {};
+                const stageEkOnce = {};
                 for (const st of UTU_PAKET_STAGES) {
                   const row = (slotRows || []).find((r) => r.stage === st);
                   stages[st] = rowToUtuPaketSlots(row);
                   stageEkSayim[st] = Number(row?.ek_sayim) || 0;
+                  stageEkOnce[st] = Number(row?.ek_once) || 0;
                 }
                 const paketlemeSlotBeden = parsePaketlemeSlotBedenRows(slotBedenRows);
                 const paketlemeEkBeden = parsePaketlemeEkBedenRows(slotBedenRows);
@@ -5803,6 +5807,7 @@ export function getUtuPaketDay(date) {
                   utuPaketModel,
                   stages,
                   stageEkSayim,
+                  stageEkOnce,
                   beden,
                   paketlemeSlotBeden,
                   paketlemeEkBeden,
@@ -5967,17 +5972,33 @@ export function saveUtuPaketDay(date, payload) {
             return reject(slotFinalErr);
           }
 
-          // ek_sayim: mevcut slot satırını güncelle (takipsan sync'ini etkilemez)
-          if (stageEkSayimIn) {
+          // ek_sayim / ek_once: mevcut slot satırını güncelle (takipsan sync'ini etkilemez)
+          const stageEkOnceIn =
+            payload?.stageEkOnce && typeof payload.stageEkOnce === "object"
+              ? { ...payload.stageEkOnce }
+              : null;
+          if (stageEkSayimIn || stageEkOnceIn) {
             for (const stage of UTU_PAKET_STAGES) {
-              if (stage in stageEkSayimIn) {
-                db.run(
-                  `INSERT INTO utu_paket_slots (production_date, stage, ek_sayim)
-                   VALUES (?, ?, ?)
-                   ON CONFLICT(production_date, stage) DO UPDATE SET ek_sayim = excluded.ek_sayim`,
-                  [date, stage, z(stageEkSayimIn[stage])]
-                );
+              const sets = [];
+              const vals = [date, stage];
+              if (stageEkSayimIn && stage in stageEkSayimIn) {
+                sets.push("ek_sayim");
+                vals.push(z(stageEkSayimIn[stage]));
               }
+              if (stageEkOnceIn && stage in stageEkOnceIn) {
+                sets.push("ek_once");
+                vals.push(z(stageEkOnceIn[stage]));
+              }
+              if (sets.length === 0) continue;
+              const columns = ["production_date", "stage", ...sets];
+              const placeholders = columns.map(() => "?").join(", ");
+              const updates = sets.map((col) => `${col} = excluded.${col}`).join(", ");
+              db.run(
+                `INSERT INTO utu_paket_slots (${columns.join(", ")})
+                 VALUES (${placeholders})
+                 ON CONFLICT(production_date, stage) DO UPDATE SET ${updates}`,
+                vals
+              );
             }
           }
 
@@ -6082,6 +6103,16 @@ function sumUtuPaketSlotRow(row) {
   if (!row) return 0;
   const slotSum = UTU_PAKET_SLOT_KEYS.reduce((s, k) => s + (Number(row[k]) || 0), 0);
   return slotSum + (Number(row.ek_sayim) || 0);
+}
+
+/** Önceki gün farkı günlük satıra yazılmaz; dönem toplamına ayrıca eklenir. */
+function sumEkOnceByStage(rows) {
+  const out = Object.fromEntries(UTU_PAKET_STAGES.map((st) => [st, 0]));
+  for (const r of rows || []) {
+    if (!Object.prototype.hasOwnProperty.call(out, r.stage)) continue;
+    out[r.stage] += Math.max(0, Math.floor(Number(r.ek_once) || 0));
+  }
+  return out;
 }
 
 /** Takipsan sync'in tek slota yazdığı kümülatif adet kalıbı (manuel beden yok) */
@@ -6212,12 +6243,12 @@ export function getUtuPaketAnalytics(startDate, endDate, modelId = null) {
       ? Number(modelId)
       : null;
   const slotSql = mid
-    ? `SELECT s.production_date, s.stage, s.h0900, s.h1000, s.h1115, s.h1215, s.h1300, s.h1445, s.h1545, s.h1700, s.h1830, s.ek_sayim
+    ? `SELECT s.production_date, s.stage, s.h0900, s.h1000, s.h1115, s.h1215, s.h1300, s.h1445, s.h1545, s.h1700, s.h1830, s.ek_sayim, s.ek_once
        FROM utu_paket_slots s
        INNER JOIN utu_paket_meta m ON m.production_date = s.production_date AND m.model_id = ?
        WHERE s.production_date BETWEEN ? AND ?
        ORDER BY s.production_date ASC, s.stage ASC`
-    : `SELECT production_date, stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim
+    : `SELECT production_date, stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim, ek_once
        FROM utu_paket_slots
        WHERE production_date BETWEEN ? AND ?
        ORDER BY production_date ASC, stage ASC`;
@@ -6299,6 +6330,10 @@ export function getUtuPaketAnalytics(startDate, endDate, modelId = null) {
           daily.push(day);
         }
         periodTotals.paketleme = computePaketlemePeriodTotal(dailyMap, dates, metaByDate);
+        const ekOnceTotals = sumEkOnceByStage(slotRows);
+        for (const st of UTU_PAKET_STAGES) {
+          periodTotals[st] += ekOnceTotals[st] || 0;
+        }
         Object.assign(bedenTotals, computeBedenPeriodTotals(dailyMap, dates));
 
         const daysWithData = daily.filter((day) =>
@@ -6398,12 +6433,12 @@ export async function hasUtuPaketSecondaryData(date, modelId) {
   if (!Number.isFinite(mid) || mid <= 0) return false;
 
   const slotRows = await dbAll(
-    `SELECT stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim
+    `SELECT stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim, ek_once
      FROM utu_paket_slots_b WHERE production_date = ? AND model_id = ?`,
     [d, mid]
   );
   for (const r of slotRows || []) {
-    if (sumUtuPaketSlotRow(r) > 0) return true;
+    if (sumUtuPaketSlotRow(r) > 0 || Math.max(0, Math.floor(Number(r.ek_once) || 0)) > 0) return true;
   }
 
   const bedenRows = await dbAll(
@@ -6592,6 +6627,7 @@ export async function getUtuPaketSecondaryDay(date, modelId) {
       modelId: mid,
       stages: Object.fromEntries(UTU_PAKET_STAGES.map((st) => [st, Object.fromEntries(UTU_PAKET_SLOT_KEYS.map((k) => [k, 0]))])),
       stageEkSayim: Object.fromEntries(UTU_PAKET_STAGES.map((st) => [st, 0])),
+      stageEkOnce: Object.fromEntries(UTU_PAKET_STAGES.map((st) => [st, 0])),
       beden: Object.fromEntries(UTU_PAKET_ALL_SIZE_CODES.map((c) => [c, 0])),
       packagingTarget: 0,
       sessionStartDate: d,
@@ -6612,7 +6648,7 @@ export async function getUtuPaketSecondaryDay(date, modelId) {
     : null;
 
   const slotRows = await dbAll(
-    `SELECT stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim
+    `SELECT stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim, ek_once
      FROM utu_paket_slots_b WHERE production_date = ? AND model_id = ?`,
     [d, mid]
   );
@@ -6623,10 +6659,12 @@ export async function getUtuPaketSecondaryDay(date, modelId) {
 
   const stages = {};
   const stageEkSayim = {};
+  const stageEkOnce = {};
   for (const st of UTU_PAKET_STAGES) {
     const row = (slotRows || []).find((r) => r.stage === st);
     stages[st] = rowToUtuPaketSlots(row);
     stageEkSayim[st] = Number(row?.ek_sayim) || 0;
+    stageEkOnce[st] = Number(row?.ek_once) || 0;
   }
   const beden = Object.fromEntries(UTU_PAKET_ALL_SIZE_CODES.map((c) => [c, 0]));
   for (const r of bedenRows || []) {
@@ -6643,6 +6681,7 @@ export async function getUtuPaketSecondaryDay(date, modelId) {
     utuPaketModel,
     stages,
     stageEkSayim,
+    stageEkOnce,
     beden,
     packagingTarget: Math.max(0, Math.floor(Number(packagingTarget) || 0)),
     sessionStartDate,
@@ -6672,6 +6711,10 @@ export function saveUtuPaketSecondaryDay(date, modelId, payload) {
         const stageEkSayimIn =
           payload?.stageEkSayim && typeof payload.stageEkSayim === "object"
             ? { ...payload.stageEkSayim }
+            : null;
+        const stageEkOnceIn =
+          payload?.stageEkOnce && typeof payload.stageEkOnce === "object"
+            ? { ...payload.stageEkOnce }
             : null;
 
         const slotStmt = db.prepare(
@@ -6704,6 +6747,32 @@ export function saveUtuPaketSecondaryDay(date, modelId, payload) {
             return reject(slotFinalErr);
           }
 
+          const writeEkOnce = (done) => {
+            if (!stageEkOnceIn) {
+              done();
+              return;
+            }
+            let pending = 0;
+            for (const stage of UTU_PAKET_STAGES) {
+              if (!(stage in stageEkOnceIn)) continue;
+              pending += 1;
+              db.run(
+                `UPDATE utu_paket_slots_b SET ek_once = ? WHERE production_date = ? AND model_id = ? AND stage = ?`,
+                [z(stageEkOnceIn[stage]), d, mid, stage],
+                (ekErr) => {
+                  if (ekErr) {
+                    db.run("ROLLBACK");
+                    return reject(ekErr);
+                  }
+                  pending -= 1;
+                  if (pending === 0) done();
+                }
+              );
+            }
+            if (pending === 0) done();
+          };
+
+          writeEkOnce(() => {
           db.run(`DELETE FROM utu_paket_beden_b WHERE production_date = ? AND model_id = ?`, [d, mid], (delErr) => {
             if (delErr) {
               db.run("ROLLBACK");
@@ -6774,6 +6843,7 @@ export function saveUtuPaketSecondaryDay(date, modelId, payload) {
               commitMeta();
             });
           });
+          });
         });
       });
     });
@@ -6801,7 +6871,7 @@ export function getUtuPaketSecondaryAnalytics(startDate, endDate, modelId) {
     });
   }
 
-  const slotSql = `SELECT production_date, stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim
+  const slotSql = `SELECT production_date, stage, h0900, h1000, h1115, h1215, h1300, h1445, h1545, h1700, h1830, ek_sayim, ek_once
        FROM utu_paket_slots_b
        WHERE production_date BETWEEN ? AND ? AND model_id = ?
        ORDER BY production_date ASC, stage ASC`;
@@ -6860,6 +6930,10 @@ export function getUtuPaketSecondaryAnalytics(startDate, endDate, modelId) {
             bedenTotals[code] += day.beden[code] || 0;
           }
           daily.push(day);
+        }
+        const ekOnceTotals = sumEkOnceByStage(slotRows);
+        for (const st of UTU_PAKET_STAGES) {
+          periodTotals[st] += ekOnceTotals[st] || 0;
         }
 
         const daysWithData = daily.filter((day) =>
