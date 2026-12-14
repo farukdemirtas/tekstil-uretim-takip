@@ -29,7 +29,7 @@ export default function LoginForm({ onLogin, onBack }: LoginFormProps) {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-slate-950">
+    <div className="relative min-h-screen overflow-hidden bg-slate-100 dark:bg-slate-950">
       {/* Arka plan */}
       <div
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_120%_80%_at_50%_-20%,rgba(20,184,166,0.35),transparent)]"
@@ -44,7 +44,7 @@ export default function LoginForm({ onLogin, onBack }: LoginFormProps) {
         aria-hidden
       />
       <div
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,transparent_0%,rgba(15,23,42,0.4)_100%)]"
+        className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(to_bottom,transparent_0%,rgba(15,23,42,0.4)_100%)] dark:block"
         aria-hidden
       />
 
@@ -54,7 +54,7 @@ export default function LoginForm({ onLogin, onBack }: LoginFormProps) {
             <button
               type="button"
               onClick={onBack}
-              className="mb-4 text-sm font-semibold text-teal-200 transition hover:text-white"
+              className="mb-4 text-sm font-semibold text-teal-800 transition hover:text-teal-950 dark:text-teal-200 dark:hover:text-white"
             >
               ← {t("login.backToIntro")}
             </button>
