@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { setAuthToken } from "@/lib/api";
 import { hasPermission, isAdminRole } from "@/lib/permissions";
+import { TV_ENTER_FULLSCREEN, useTvKeepAwake } from "@/lib/tvKeepOpen";
 
 type TabId = "1" | "1b" | "2" | "3" | "4" | "5";
 
@@ -81,25 +82,84 @@ export default function TvEkranlarShell({ active }: { active: TabId }) {
 
   /** iframe içi "Tam ekran" tüm pencereye yayılır; tam ekranda TV şeridini gizle */
   const [shellFs, setShellFs] = useState(false);
+  const [resumeFs, setResumeFs] = useState(false);
+  const [holdPct, setHoldPct] = useState(0);
+  const fsLockRef = useRef(false);
+  const allowExitRef = useRef(false);
+  const holdTimerRef = useRef<number | null>(null);
+  useTvKeepAwake(ready && allowedForActive);
+
+  const enterFullscreen = () => {
+    allowExitRef.current = false;
+    fsLockRef.current = true;
+    setResumeFs(false);
+    const el = document.documentElement;
+    if (el.requestFullscreen) void el.requestFullscreen().catch(() => setResumeFs(true));
+  };
+
+  const exitFullscreen = () => {
+    allowExitRef.current = true;
+    fsLockRef.current = false;
+    setResumeFs(false);
+    setHoldPct(0);
+    if (document.fullscreenElement) void document.exitFullscreen();
+  };
+
   useEffect(() => {
-    const onFs = () => setShellFs(Boolean(document.fullscreenElement));
+    let lastRelock = 0;
+    const onFs = () => {
+      const on = Boolean(document.fullscreenElement);
+      setShellFs(on);
+      if (on) {
+        setResumeFs(false);
+        fsLockRef.current = true;
+        return;
+      }
+      if (!fsLockRef.current || allowExitRef.current) return;
+      const now = Date.now();
+      if (now - lastRelock < 1200) {
+        setResumeFs(true);
+        return;
+      }
+      lastRelock = now;
+      void document.documentElement.requestFullscreen().then(() => setResumeFs(false)).catch(() => setResumeFs(true));
+    };
     document.addEventListener("fullscreenchange", onFs);
     onFs();
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      if (e.data?.type !== "ekran-tv-toggle-fullscreen") return;
-      if (document.fullscreenElement) {
-        void document.exitFullscreen();
-      } else {
-        const el = document.documentElement;
-        if (el.requestFullscreen) void el.requestFullscreen();
-      }
+      const type = e.data?.type;
+      if (type !== TV_ENTER_FULLSCREEN && type !== "ekran-tv-toggle-fullscreen") return;
+      if (document.fullscreenElement) return;
+      enterFullscreen();
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
+
+  const stopHold = () => {
+    if (holdTimerRef.current != null) {
+      window.clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setHoldPct(0);
+  };
+
+  const startHold = () => {
+    stopHold();
+    const started = Date.now();
+    const need = 2800;
+    holdTimerRef.current = window.setInterval(() => {
+      const pct = Math.min(100, ((Date.now() - started) / need) * 100);
+      setHoldPct(pct);
+      if (pct >= 100) {
+        stopHold();
+        exitFullscreen();
+      }
+    }, 40);
+  };
 
   const tabs = useMemo(() => {
     const t: { id: TabId; label: string; href: string }[] = [];
@@ -155,6 +215,11 @@ export default function TvEkranlarShell({ active }: { active: TabId }) {
         <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/"
+            onClick={(e) => {
+              if (!window.confirm("TV ekranından çıkıp üretim sayfasına dönülsün mü?")) {
+                e.preventDefault();
+              }
+            }}
             className="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:px-3 sm:py-1.5 sm:text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             Üretim ekranı
@@ -165,8 +230,41 @@ export default function TvEkranlarShell({ active }: { active: TabId }) {
         key={iframeSrc}
         title={tabs.find((x) => x.id === active)?.label ?? "TV"}
         src={iframeSrc}
+        allow="fullscreen; screen-wake-lock"
         className="min-h-0 min-w-0 w-full flex-1 border-0 bg-slate-100"
       />
+      {shellFs ? (
+        <button
+          type="button"
+          onPointerDown={startHold}
+          onPointerUp={stopHold}
+          onPointerLeave={stopHold}
+          onPointerCancel={stopHold}
+          className="fixed bottom-3 right-3 z-[120] flex h-14 w-14 items-center justify-center rounded-full border border-white/20 bg-slate-950/35 text-[10px] font-bold leading-tight text-white/80 backdrop-blur-sm"
+          aria-label="Tam ekrandan çıkmak için basılı tutun"
+          title="Çıkmak için basılı tutun"
+        >
+          <span
+            className="absolute inset-0 rounded-full"
+            style={{
+              background: `conic-gradient(rgba(255,255,255,0.85) ${holdPct}%, transparent ${holdPct}%)`,
+            }}
+          />
+          <span className="relative px-1 text-center">Basılı tut</span>
+        </button>
+      ) : null}
+      {resumeFs ? (
+        <button
+          type="button"
+          onClick={enterFullscreen}
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 px-6 text-center text-white"
+        >
+          <span className="max-w-xl">
+            <span className="block text-3xl font-black">Ekran açık kalsın</span>
+            <span className="mt-3 block text-lg text-white/80">Tam ekrana dönmek için dokunun</span>
+          </span>
+        </button>
+      ) : null}
     </div>
   );
 }

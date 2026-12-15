@@ -40,6 +40,7 @@ import { hasPermission } from "@/lib/permissions";
 import { EfficiencyTicker, type TickerItem } from "@/components/EfficiencyTicker";
 import { Ekran1IzinSlide } from "@/components/ekran1/Ekran1IzinSlide";
 import { useScreenHeartbeat } from "@/lib/useScreenHeartbeat";
+import { requestTvFullscreen } from "@/lib/tvKeepOpen";
 
 const AUTO_REFRESH_MS = 30_000;
 /** EKRAN1 ana slaytlar: üretim → izin (izin panosu ayarla açılabilir) */
@@ -926,12 +927,7 @@ export default function Ekran1IcerikPage() {
   }
 
   function toggleFullscreen() {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      const el = containerRef.current ?? document.documentElement;
-      if (el.requestFullscreen) void el.requestFullscreen();
-    }
+    requestTvFullscreen(containerRef.current);
   }
 
   if (!hasToken) {

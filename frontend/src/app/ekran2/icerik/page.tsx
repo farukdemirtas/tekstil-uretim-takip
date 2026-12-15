@@ -14,6 +14,7 @@ import { hasPermission, isAdminRole } from "@/lib/permissions";
 import { DISPLAY_SLOT_FILTER_LABELS } from "@/lib/displaySlotAggregation";
 import { rankTercileStyles } from "@/lib/rankTercile";
 import { useScreenHeartbeat } from "@/lib/useScreenHeartbeat";
+import { requestTvFullscreen } from "@/lib/tvKeepOpen";
 import type { DailyTrendPoint, HourFilter, Team, TopWorkerAnalytics } from "@/lib/types";
 
 const STORAGE_KEY = "ekran2_settings_v1";
@@ -804,13 +805,7 @@ export default function Ekran2Page() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (document.fullscreenElement) {
-                    void document.exitFullscreen();
-                  } else {
-                    void document.documentElement.requestFullscreen();
-                  }
-                }}
+                onClick={() => requestTvFullscreen(document.documentElement)}
                 className="rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 sm:rounded-xl sm:px-4 sm:text-base"
               >
                 Tam ekran

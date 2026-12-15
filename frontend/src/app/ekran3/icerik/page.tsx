@@ -15,6 +15,7 @@ import { formatIsoLocal, todayWeekdayIso } from "@/lib/businessCalendar";
 import { hasPermission, isAdminRole } from "@/lib/permissions";
 import type { TopWorkerAnalytics } from "@/lib/types";
 import { useScreenHeartbeat } from "@/lib/useScreenHeartbeat";
+import { requestTvFullscreen } from "@/lib/tvKeepOpen";
 
 const REFRESH_MS = 30_000;
 const TOP_LIMIT = 200;
@@ -275,13 +276,7 @@ export default function Ekran3Page() {
           </Link>
           <button
             type="button"
-            onClick={() => {
-              if (document.fullscreenElement) {
-                void document.exitFullscreen();
-              } else {
-                void document.documentElement.requestFullscreen();
-              }
-            }}
+            onClick={() => requestTvFullscreen(document.documentElement)}
             className="rounded-xl bg-gradient-to-r from-slate-800 to-slate-900 px-3 py-2 text-xs font-semibold text-white shadow-md transition hover:from-slate-700 hover:to-slate-800 sm:text-sm"
           >
             Tam ekran

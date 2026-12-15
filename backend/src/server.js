@@ -339,7 +339,7 @@ app.post("/api/screens/heartbeat", async (req, res) => {
 
 app.get("/api/screens/status", async (req, res) => {
   try {
-    const offlineAfterSec = Number(req.query.offlineAfterSec) || 60;
+    const offlineAfterSec = Number(req.query.offlineAfterSec) || 180;
     const result = await getScreenPresenceStatus({ offlineAfterSec });
     res.json(result);
   } catch (e) {

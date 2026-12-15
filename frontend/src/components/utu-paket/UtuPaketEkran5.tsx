@@ -40,6 +40,7 @@ import {
   type UtuPaketSizeCode,
 } from "@/lib/utuPaket";
 import { subscribeEkranRefresh } from "@/lib/ekranRefresh";
+import { requestTvFullscreen } from "@/lib/tvKeepOpen";
 
 const AUTO_REFRESH_MS = 30_000;
 const REMOTE_SIGNAL_POLL_MS = 2_000;
@@ -1121,11 +1122,7 @@ export default function UtuPaketEkran5({ dateIso, embedded = false }: Props) {
   }
 
   function toggleFullscreen() {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else {
-      const el = containerRef.current ?? document.documentElement;
-      if (el.requestFullscreen) void el.requestFullscreen();
-    }
+    requestTvFullscreen(containerRef.current);
   }
   function openTvWindow() {
     window.open(`${window.location.origin}/ekran5/icerik`, "ye tekstil utu paket", "popup=yes,width=1280,height=800");

@@ -24,6 +24,7 @@ import {
 } from "@/lib/prosesVeri";
 import { computeShiftHourAverages, SHIFT_NOMINAL_HOURS } from "@/lib/shiftHourAverages";
 import { useScreenHeartbeat } from "@/lib/useScreenHeartbeat";
+import { requestTvFullscreen } from "@/lib/tvKeepOpen";
 
 /** Arka planda API verisi — slayt hızından bağımsız */
 const DATA_REFRESH_MS = 30_000;
@@ -449,17 +450,7 @@ export default function Ekran4IcerikPage() {
   }, [slide]);
 
   function toggleFullscreen() {
-    /** TV kabuğunda iframe içindeyken tüm tarayıcı penceresini doldurur; 4K’da içerik tam genişlik alır */
-    if (window.parent !== window) {
-      window.parent.postMessage({ type: "ekran-tv-toggle-fullscreen" }, "*");
-      return;
-    }
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      const el = containerRef.current ?? document.documentElement;
-      if (el.requestFullscreen) void el.requestFullscreen();
-    }
+    requestTvFullscreen(containerRef.current);
   }
 
   if (!hasToken) {

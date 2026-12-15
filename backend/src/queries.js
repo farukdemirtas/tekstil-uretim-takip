@@ -7039,7 +7039,7 @@ export function removeScreenPresence({ screenId, instanceId }) {
   });
 }
 
-export function getScreenPresenceStatus({ offlineAfterSec = 60 } = {}) {
+export function getScreenPresenceStatus({ offlineAfterSec = 180 } = {}) {
   const thresholdMs = Math.max(15, Number(offlineAfterSec) || 60) * 1000;
   const now = Date.now();
   return new Promise((resolve, reject) => {

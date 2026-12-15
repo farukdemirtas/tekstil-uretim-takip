@@ -1206,7 +1206,7 @@ export async function postScreenHeartbeat(
 }
 
 export async function getScreenPresenceStatus(
-  offlineAfterSec = 60
+  offlineAfterSec = 180
 ): Promise<ScreenPresenceStatusPayload> {
   const q = new URLSearchParams({ offlineAfterSec: String(offlineAfterSec) });
   const res = await apiFetch(`${apiBase()}/screens/status?${q.toString()}`, {

@@ -19,6 +19,7 @@ import {
 import { todayIsoTurkey, todayWorkdayIsoTurkey } from "@/lib/businessCalendar";
 import { hasPermission } from "@/lib/permissions";
 import { useScreenHeartbeat } from "@/lib/useScreenHeartbeat";
+import { requestTvFullscreen } from "@/lib/tvKeepOpen";
 
 const AUTO_REFRESH_MS = 30_000;
 
@@ -255,11 +256,7 @@ export default function Ekran1BIcerikPage() {
   }
 
   function toggleFullscreen() {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else {
-      const el = containerRef.current ?? document.documentElement;
-      if (el.requestFullscreen) void el.requestFullscreen();
-    }
+    requestTvFullscreen(containerRef.current);
   }
 
   if (!hasToken) {

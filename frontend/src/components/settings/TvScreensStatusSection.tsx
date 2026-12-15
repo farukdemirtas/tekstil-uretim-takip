@@ -128,8 +128,8 @@ export default function TvScreensStatusSection() {
         <div>
           <h2 className="text-lg font-semibold">Ekran takip</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Her TV tarayıcısı yaklaşık 20 saniyede bir sinyal gönderir. Son sinyal{" "}
-            {data?.offlineAfterSec ?? 60} saniyeden eskiyse ekran kapalı sayılır.
+            Her TV tarayıcısı yaklaşık 20 saniyede bir sinyal gönderir. Kısa bir kesinti ekranı kapatmaz;
+            son sinyal {data?.offlineAfterSec ?? 180} saniyeden eskiyse kapalı sayılır.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

@@ -42,7 +42,7 @@ export function useScreenHeartbeat(screenId: ScreenPresenceId) {
     let stopped = false;
 
     const ping = () => {
-      if (stopped || document.hidden) return;
+      if (stopped) return;
       void postScreenHeartbeat(screenId, instanceId).catch(() => {});
     };
 
@@ -54,18 +54,10 @@ export function useScreenHeartbeat(screenId: ScreenPresenceId) {
     };
     document.addEventListener("visibilitychange", onVisibility);
 
-    const onUnload = () => {
-      sendOffline(screenId, instanceId);
-    };
-    window.addEventListener("beforeunload", onUnload);
-    window.addEventListener("pagehide", onUnload);
-
     return () => {
       stopped = true;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("beforeunload", onUnload);
-      window.removeEventListener("pagehide", onUnload);
       sendOffline(screenId, instanceId);
     };
   }, [screenId]);
