@@ -113,12 +113,13 @@ function formatConflictList(conflicts: ModelSessionConflict[]): string {
     .join(" · ");
 }
 
-function formatSessionApplyMsg(datesUpdated: number, datesCleared?: number): string {
-  if (datesUpdated <= 0) return "Aralıkta güncellenecek iş günü bulunamadı.";
-  const cleared = datesCleared ?? 0;
-  return cleared > 0
-    ? `${datesUpdated} iş gününe uygulandı; ${cleared} gün eski kapsamdan kaldırıldı.`
-    : `${datesUpdated} iş gününe uygulandı.`;
+function formatSessionApplyMsg(datesUpdated: number, datesCleared?: number, datesSkipped?: number): string {
+  const parts: string[] = [];
+  if (datesUpdated > 0) parts.push(`${datesUpdated} iş gününe uygulandı`);
+  else parts.push("Bu modele yeni gün yazılmadı");
+  if ((datesCleared ?? 0) > 0) parts.push(`${datesCleared} gün eski kapsamdan kaldırıldı`);
+  if ((datesSkipped ?? 0) > 0) parts.push(`${datesSkipped} gün başka modele ait olduğu için atlandı`);
+  return `${parts.join("; ")}.`;
 }
 
 function SessionConflictWarning({
@@ -135,7 +136,7 @@ function SessionConflictWarning({
         ℹ {label} aralığında başka modele atanmış günler var: {formatConflictList(conflicts)}
       </p>
       <p className="mt-1 text-sky-800 dark:text-sky-300/90">
-        «Günlere uygula» dediğinizde bu günler seçili modele aktarılır; eski atama kaldırılır.
+        «Günlere uygula» bu günleri değiştirmez. Araya giren model kendi sayısında kalır.
       </p>
     </div>
   );
@@ -517,14 +518,14 @@ export default function ProductModelsSection() {
     setHedefApplyBusy(true);
     try {
       const m = await getProductModel(Number(targetId));
-      const { datesUpdated, datesCleared } = await applyHedefSession({
+      const { datesUpdated, datesCleared, datesSkipped } = await applyHedefSession({
         modelId: Number(targetId),
         startDate: start,
         endDate: end,
         productName: m.productName,
         productModel: m.modelCode,
       });
-      setHedefApplyMsg(formatSessionApplyMsg(datesUpdated, datesCleared));
+      setHedefApplyMsg(formatSessionApplyMsg(datesUpdated, datesCleared, datesSkipped));
       const refreshed = await getProductModel(Number(targetId));
       applyStoredSessionDates(refreshed);
       setHedefConflicts([]);
@@ -552,14 +553,14 @@ export default function ProductModelsSection() {
     setUtuPaketApplyBusy(true);
     try {
       const m = await getProductModel(editingId);
-      const { datesUpdated, datesCleared } = await applyUtuPaketSession({
+      const { datesUpdated, datesCleared, datesSkipped } = await applyUtuPaketSession({
         modelId: editingId,
         startDate: start,
         endDate: end,
         productName: m.productName,
         productModel: m.modelCode,
       });
-      setUtuPaketApplyMsg(formatSessionApplyMsg(datesUpdated, datesCleared));
+      setUtuPaketApplyMsg(formatSessionApplyMsg(datesUpdated, datesCleared, datesSkipped));
       const refreshed = await getProductModel(editingId);
       applyStoredSessionDates(refreshed);
       setUtuPaketConflicts([]);

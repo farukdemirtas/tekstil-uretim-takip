@@ -1718,22 +1718,36 @@ function hedefLineSumSql(includeEk = false) {
   return progressLineSql(includeEk);
 }
 
-/** Tek bölüm+proses satırı için tarih aralığı üretim toplamı (0.5 çarpan opsiyonel). */
-async function sumProductionForBaselineRow(startDate, endDate, teamCode, processName, halfFlag, includeEk = false) {
+/** Tek bölüm+proses satırı için tarih aralığı üretim toplamı (0.5 çarpan opsiyonel).
+ *  modelId verilirse yalnızca o modele atanmış günler sayılır; araya giren başka modelin günleri karışmaz.
+ */
+async function sumProductionForBaselineRow(startDate, endDate, teamCode, processName, halfFlag, includeEk = false, modelId = null) {
   const line = hedefLineSumSql(includeEk);
   const hf = Number(halfFlag) === 1 ? 1 : 0;
+  const mid =
+    modelId != null && Number.isFinite(Number(modelId)) && Number(modelId) > 0 ? Number(modelId) : null;
+  const modelSql = mid
+    ? `AND EXISTS (
+        SELECT 1 FROM daily_product_meta dm
+        WHERE dm.production_date = p.production_date AND dm.model_id = ?
+      )`
+    : "";
+  const params = mid
+    ? [hf, startDate, endDate, mid, teamCode, processName]
+    : [hf, startDate, endDate, teamCode, processName];
   const row = await dbGet(
     `
     SELECT COALESCE(SUM((CASE WHEN ? = 1 THEN 0.5 ELSE 1.0 END) * (${line})), 0) AS total
     FROM production_entries p
     JOIN workers w ON w.id = p.worker_id
     WHERE p.production_date BETWEEN ? AND ?
+      ${modelSql}
       AND w.team = ?
       AND TRIM(COALESCE(w.process,'')) = TRIM(?)
       AND (w.created_at IS NULL OR w.created_at <= p.production_date)
       AND (w.deleted_at IS NULL OR w.deleted_at > p.production_date)
     `,
-    [hf, startDate, endDate, teamCode, processName]
+    params
   );
   return Number(row?.total) || 0;
 }
@@ -1845,7 +1859,8 @@ export async function getHedefTakipStageTotals(startDate, endDate, modelId, opti
       r.teamCode,
       r.processName,
       Number(r.arkaHalf) === 1,
-      stageEk
+      stageEk,
+      modelId
     );
     stages.push({
       sortOrder: Number(r.sortOrder) || 0,
@@ -1870,7 +1885,8 @@ export async function getHedefTakipStageTotals(startDate, endDate, modelId, opti
       r.teamCode,
       r.processName,
       Number(r.arkaHalf) === 1,
-      dailyEk
+      dailyEk,
+      modelId
     );
     dailySummaryStages.push({
       sortOrder: Number(r.sortOrder) || 0,
@@ -2154,11 +2170,24 @@ export async function applyHedefSessionToDailyMeta({ modelId, startDate, endDate
       scope: "production",
     });
     await dbRun(`UPDATE product_models SET session_start_date = ? WHERE id = ?`, [sd, mid]);
+    let datesUpdated = 0;
+    let datesSkipped = 0;
     for (const d of dates) {
+      const prev = await dbGet(
+        `SELECT model_id AS modelId FROM daily_product_meta WHERE production_date = ?`,
+        [d]
+      );
+      const prevModelId =
+        prev?.modelId != null && Number.isFinite(Number(prev.modelId)) ? Number(prev.modelId) : null;
+      if (prevModelId != null && prevModelId !== mid) {
+        datesSkipped += 1;
+        continue;
+      }
       await dbRun(upsertSql, [d, name, model, mid]);
+      datesUpdated += 1;
     }
     await dbRun("COMMIT");
-    return { ok: true, datesUpdated: dates.length, datesCleared };
+    return { ok: true, datesUpdated, datesCleared, datesSkipped };
   } catch (e) {
     await dbRun("ROLLBACK").catch(() => {});
     throw e;
@@ -2466,6 +2495,9 @@ export async function applyUtuPaketSessionToMeta({ modelId, startDate, endDate, 
       scope: "utuPaket",
     });
     await dbRun(`UPDATE product_models SET utu_paket_session_start_date = ? WHERE id = ?`, [start, mid]);
+    let datesUpdated = 0;
+    let datesSkipped = 0;
+    const appliedDates = [];
     for (const d of dates) {
       const prev = await dbGet(
         `SELECT model_id AS modelId FROM utu_paket_meta WHERE production_date = ?`,
@@ -2473,9 +2505,15 @@ export async function applyUtuPaketSessionToMeta({ modelId, startDate, endDate, 
       );
       const prevModelId =
         prev?.modelId != null && Number.isFinite(Number(prev.modelId)) ? Number(prev.modelId) : null;
+      if (prevModelId != null && prevModelId !== mid) {
+        datesSkipped += 1;
+        continue;
+      }
       const modelChanged = prevModelId !== mid;
 
       await dbRun(upsertSql, [d, packagingTarget, mid, name, model, d]);
+      datesUpdated += 1;
+      appliedDates.push(d);
       if (modelChanged || isTakipsanLinked) {
         await resetUtuPaketPackagingDay(d);
       } else if (!isTakipsanLinked) {
@@ -2486,7 +2524,7 @@ export async function applyUtuPaketSessionToMeta({ modelId, startDate, endDate, 
       await cleanupManualModelTakipsanArtifacts(mid);
     }
     await dbRun("COMMIT");
-    return { ok: true, datesUpdated: dates.length, datesCleared, sessionStartDate: start, dates };
+    return { ok: true, datesUpdated, datesCleared, datesSkipped, sessionStartDate: start, dates: appliedDates };
   } catch (e) {
     await dbRun("ROLLBACK").catch(() => {});
     throw e;
