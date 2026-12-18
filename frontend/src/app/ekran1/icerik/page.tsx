@@ -409,6 +409,8 @@ export default function Ekran1IcerikPage() {
   const [tickerItems, setTickerItems] = useState<TickerItem[]>([]);
   const [avgEfficiencyStats, setAvgEfficiencyStats] = useState({ avg: 0, count: 0 });
   const [prevAvgEfficiency, setPrevAvgEfficiency] = useState<number | null>(null);
+  /** Bugün üretim yoksa gösterilen son iş gününün etiketi (ör. "Dünün verimliliği"). */
+  const [efficiencyFallbackLabel, setEfficiencyFallbackLabel] = useState<string | null>(null);
   const [birthdayToday, setBirthdayToday] = useState<PersonnelBirthdayRow[]>([]);
   const [birthdayOverlayVisible, setBirthdayOverlayVisible] = useState(false);
   const [birthdaySlideIndex, setBirthdaySlideIndex] = useState(0);
@@ -630,11 +632,38 @@ export default function Ekran1IcerikPage() {
       const efficiencyRows = isSingleDay ? dayRows : await getProduction(endDate).catch(() => []);
       const useIntradayEff = endDate === todayTurkey;
       const avgStats = averageWorkerEfficiency(efficiencyRows, prosesMap, useIntradayEff);
-      setAvgEfficiencyStats(avgStats);
       const prevIso = previousWeekdayIso(endDate);
       const prevRows = await getProduction(prevIso).catch(() => []);
       const { avg: prevAvg, count: prevCount } = averageWorkerEfficiency(prevRows, prosesMap, false);
-      setPrevAvgEfficiency(prevCount > 0 && avgStats.count > 0 ? prevAvg : null);
+
+      if (avgStats.count > 0) {
+        setAvgEfficiencyStats(avgStats);
+        setEfficiencyFallbackLabel(null);
+        setPrevAvgEfficiency(prevCount > 0 ? prevAvg : null);
+      } else {
+        // Sabah henüz giriş yok: son iş gününün kapanış verimliliğini göster.
+        let fallback = prevCount > 0 ? { avg: prevAvg, count: prevCount, iso: prevIso, steps: 1 } : null;
+        if (!fallback) {
+          let cursor = prevIso;
+          for (let step = 2; step <= 8 && !fallback; step += 1) {
+            cursor = previousWeekdayIso(cursor);
+            const rows = await getProduction(cursor).catch(() => []);
+            const stats = averageWorkerEfficiency(rows, prosesMap, false);
+            if (stats.count > 0) fallback = { avg: stats.avg, count: stats.count, iso: cursor, steps: step };
+          }
+        }
+        if (fallback) {
+          setAvgEfficiencyStats({ avg: fallback.avg, count: fallback.count });
+          setEfficiencyFallbackLabel(
+            fallback.steps === 1 ? "Dünün verimliliği" : `Son iş günü · ${formatDateTr(fallback.iso)}`
+          );
+          setPrevAvgEfficiency(null);
+        } else {
+          setAvgEfficiencyStats({ avg: 0, count: 0 });
+          setEfficiencyFallbackLabel(null);
+          setPrevAvgEfficiency(null);
+        }
+      }
 
       items.sort((a, b) => b.efficiencyPct - a.efficiencyPct);
       const prodById =
@@ -1248,8 +1277,8 @@ export default function Ekran1IcerikPage() {
 
               {/* Hedef / BİTEN / Bugün üretilen / Kalan — viewport yüksekliğine göre ölçeklenir */}
               <div
-                className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3 md:mt-3 md:gap-4"
-                style={{ height: "clamp(9rem, 22vh, 26rem)", minHeight: 0 }}
+                className="mt-2 grid min-h-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3 md:mt-3 md:gap-4"
+                style={{ height: "clamp(6.5rem, 16vh, 16rem)", minHeight: 0 }}
               >
                 {/* Hedef */}
                 <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-slate-300 bg-white px-1 shadow-md ring-1 ring-slate-200/80">
@@ -1297,85 +1326,88 @@ export default function Ekran1IcerikPage() {
                 </div>
               </div>
 
-              {avgEfficiencyStats.count > 0 && (() => {
-                const avgEff = avgEfficiencyStats.avg;
-                const over75 = avgEff >= 75;
-                const trendUp =
-                  prevAvgEfficiency != null && avgEff > prevAvgEfficiency;
-                const trendDown =
-                  prevAvgEfficiency != null && avgEff < prevAvgEfficiency;
-                return (
-                  <div
-                    className={`mt-3 rounded-2xl border-2 px-4 py-3 shadow-md sm:mt-4 sm:px-5 sm:py-3.5 ${
-                      over75
-                        ? "border-emerald-400 bg-emerald-50"
-                        : "border-rose-400 bg-rose-50"
-                    }`}
-                    role="status"
-                    aria-label="Ortalama personel verimliliği"
-                  >
-                    <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 md:gap-10">
-                      <p
-                        className={`shrink-0 whitespace-nowrap text-base font-black uppercase tracking-wide sm:text-lg md:text-2xl ${
-                          over75 ? "text-emerald-900" : "text-rose-900"
-                        }`}
-                      >
-                        Ortalama verimlilik
-                      </p>
-                      <div className="flex items-center gap-2 sm:gap-3">
-                        <p
-                          className={`font-black tabular-nums leading-none ${
-                            over75 ? "text-emerald-600" : "text-rose-600"
-                          }`}
-                          style={{
-                            fontSize: "clamp(2rem, 6.5vw, 3.75rem)",
-                            textShadow: over75
-                              ? "0 1px 0 rgb(255 255 255 / 0.5), 0 2px 8px rgb(5 150 105 / 0.35)"
-                              : "0 1px 0 rgb(255 255 255 / 0.5), 0 2px 8px rgb(225 29 72 / 0.35)",
-                          }}
-                        >
-                          %{avgEff}
-                        </p>
-                        {trendUp && (
-                          <span
-                            className="flex shrink-0 items-center"
-                            title="Önceki iş gününe göre yükseliş"
-                            aria-hidden
-                          >
-                            <svg width="32" height="32" viewBox="0 0 16 16" fill="none" className="sm:h-9 sm:w-9">
-                              <path d="M8 3l6 9H2z" fill="#16a34a" />
-                            </svg>
-                          </span>
-                        )}
-                        {trendDown && (
-                          <span
-                            className="flex shrink-0 items-center"
-                            title="Önceki iş gününe göre düşüş"
-                            aria-hidden
-                          >
-                            <svg width="32" height="32" viewBox="0 0 16 16" fill="none" className="sm:h-9 sm:w-9">
-                              <path d="M8 13L2 4h12z" fill="#dc2626" />
-                            </svg>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {prevAvgEfficiency != null && (
-                      <p
-                        className={`mt-2 text-center text-[11px] font-semibold sm:text-xs ${
-                          over75 ? "text-emerald-800" : "text-rose-800"
-                        }`}
-                      >
-                        Önceki iş günü: %{prevAvgEfficiency}
-                        {trendUp ? " · yükseliş" : trendDown ? " · düşüş" : ""}
-                      </p>
-                    )}
-                  </div>
-                );
-              })()}
             </div>
           </section>
           </div>
+
+          {avgEfficiencyStats.count > 0 && (() => {
+            const avgEff = avgEfficiencyStats.avg;
+            const over75 = avgEff >= 75;
+            const trendUp =
+              prevAvgEfficiency != null && avgEff > prevAvgEfficiency;
+            const trendDown =
+              prevAvgEfficiency != null && avgEff < prevAvgEfficiency;
+            const caption = efficiencyFallbackLabel ?? "Ortalama verimlilik";
+            return (
+              <div
+                className={`shrink-0 rounded-2xl border-2 px-3 py-2 shadow-md sm:px-5 sm:py-2.5 ${
+                  over75
+                    ? "border-emerald-400 bg-emerald-50"
+                    : "border-rose-400 bg-rose-50"
+                }`}
+                role="status"
+                aria-label={caption}
+              >
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:gap-x-8">
+                  <p
+                    className={`shrink-0 whitespace-nowrap font-black uppercase tracking-wide ${
+                      over75 ? "text-emerald-900" : "text-rose-900"
+                    }`}
+                    style={{ fontSize: "clamp(0.85rem, 1.8vw, 1.65rem)" }}
+                  >
+                    {caption}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <p
+                      className={`font-black tabular-nums leading-none ${
+                        over75 ? "text-emerald-600" : "text-rose-600"
+                      }`}
+                      style={{
+                        fontSize: "clamp(1.75rem, 4.2vh, 3.25rem)",
+                        textShadow: over75
+                          ? "0 1px 0 rgb(255 255 255 / 0.5), 0 2px 8px rgb(5 150 105 / 0.35)"
+                          : "0 1px 0 rgb(255 255 255 / 0.5), 0 2px 8px rgb(225 29 72 / 0.35)",
+                      }}
+                    >
+                      %{avgEff}
+                    </p>
+                    {trendUp && (
+                      <span
+                        className="flex shrink-0 items-center"
+                        title="Önceki iş gününe göre yükseliş"
+                        aria-hidden
+                      >
+                        <svg width="28" height="28" viewBox="0 0 16 16" fill="none" className="sm:h-8 sm:w-8">
+                          <path d="M8 3l6 9H2z" fill="#16a34a" />
+                        </svg>
+                      </span>
+                    )}
+                    {trendDown && (
+                      <span
+                        className="flex shrink-0 items-center"
+                        title="Önceki iş gününe göre düşüş"
+                        aria-hidden
+                      >
+                        <svg width="28" height="28" viewBox="0 0 16 16" fill="none" className="sm:h-8 sm:w-8">
+                          <path d="M8 13L2 4h12z" fill="#dc2626" />
+                        </svg>
+                      </span>
+                    )}
+                  </div>
+                  {prevAvgEfficiency != null && (
+                    <p
+                      className={`whitespace-nowrap text-center text-xs font-semibold sm:text-sm ${
+                        over75 ? "text-emerald-800" : "text-rose-800"
+                      }`}
+                    >
+                      Önceki iş günü: %{prevAvgEfficiency}
+                      {trendUp ? " · yükseliş" : trendDown ? " · düşüş" : ""}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
