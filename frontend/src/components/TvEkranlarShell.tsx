@@ -89,12 +89,32 @@ export default function TvEkranlarShell({ active }: { active: TabId }) {
   const holdTimerRef = useRef<number | null>(null);
   useTvKeepAwake(ready && allowedForActive);
 
+  const enterStartedRef = useRef(0);
+
   const enterFullscreen = () => {
+    if (document.fullscreenElement) return;
+    const now = Date.now();
+    if (now - enterStartedRef.current < 800) return;
+    enterStartedRef.current = now;
     allowExitRef.current = false;
     fsLockRef.current = true;
     setResumeFs(false);
-    const el = document.documentElement;
-    if (el.requestFullscreen) void el.requestFullscreen().catch(() => setResumeFs(true));
+    const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+    const run = el.requestFullscreen?.bind(el) ?? el.webkitRequestFullscreen?.bind(el);
+    if (!run) {
+      setResumeFs(true);
+      return;
+    }
+    try {
+      const result = run();
+      if (result && typeof (result as Promise<void>).catch === "function") {
+        void (result as Promise<void>).catch(() => {
+          if (!document.fullscreenElement) setResumeFs(true);
+        });
+      }
+    } catch {
+      if (!document.fullscreenElement) setResumeFs(true);
+    }
   };
 
   const exitFullscreen = () => {
@@ -213,6 +233,13 @@ export default function TvEkranlarShell({ active }: { active: TabId }) {
           })}
         </nav>
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={enterFullscreen}
+            className="shrink-0 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 sm:px-3 sm:py-1.5 sm:text-sm"
+          >
+            Tam ekran
+          </button>
           <Link
             href="/"
             onClick={(e) => {

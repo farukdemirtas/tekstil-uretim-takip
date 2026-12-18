@@ -5,15 +5,55 @@ import { useEffect } from "react";
 /** iframe içindeki Tam ekran düğmesi yalnızca açar; kapatmaz. */
 export const TV_ENTER_FULLSCREEN = "ekran-tv-enter-fullscreen";
 
+type FsEl = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+
+function fullscreenElementOf(doc: Document): Element | null {
+  const legacy = doc as Document & { webkitFullscreenElement?: Element | null };
+  return doc.fullscreenElement ?? legacy.webkitFullscreenElement ?? null;
+}
+
+function requestFullscreenOn(el: FsEl): Promise<void> | void {
+  if (typeof el.requestFullscreen === "function") return el.requestFullscreen();
+  if (typeof el.webkitRequestFullscreen === "function") return el.webkitRequestFullscreen();
+}
+
+/**
+ * Tek tıkla tam ekran. TV kabuğundaki iframe tıklaması postMessage ile
+ * üst pencereye düşünce tarayıcı bunu kullanıcı hareketi saymaz; aynı tıkta
+ * üst belgeye doğrudan istenir.
+ */
 export function requestTvFullscreen(localEl?: HTMLElement | null) {
   if (typeof window === "undefined") return;
+
+  const enterLocal = () => {
+    if (fullscreenElementOf(document)) return;
+    const el = (localEl ?? document.documentElement) as FsEl;
+    const pending = requestFullscreenOn(el);
+    if (pending && typeof pending.catch === "function") void pending.catch(() => {});
+  };
+
   if (window.parent !== window) {
+    let askedParent = false;
+    try {
+      const parentDoc = window.parent.document;
+      if (!fullscreenElementOf(parentDoc)) {
+        const pending = requestFullscreenOn(parentDoc.documentElement as FsEl);
+        askedParent = true;
+        if (pending && typeof pending.catch === "function") {
+          void pending.catch(() => enterLocal());
+        }
+      } else {
+        askedParent = true;
+      }
+    } catch {
+      askedParent = false;
+    }
+    if (!askedParent) enterLocal();
     window.parent.postMessage({ type: TV_ENTER_FULLSCREEN }, "*");
     return;
   }
-  if (document.fullscreenElement) return;
-  const el = localEl ?? document.documentElement;
-  if (el.requestFullscreen) void el.requestFullscreen().catch(() => {});
+
+  enterLocal();
 }
 
 /**
