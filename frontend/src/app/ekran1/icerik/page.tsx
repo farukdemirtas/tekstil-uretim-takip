@@ -14,7 +14,6 @@ import {
   getEkran1GenelIlerleme,
   getEkranRefreshSignal,
   getEkran1IzinPanosuEnabled,
-  setEkran1IzinPanosuEnabled,
   getIzinTvLeaves,
   setAuthToken,
   type HedefAlertEvalPayload,
@@ -427,7 +426,6 @@ export default function Ekran1IcerikPage() {
   const [izinTvError, setIzinTvError] = useState("");
   const [izinTvLastUpdated, setIzinTvLastUpdated] = useState("");
   const [izinPanoEnabled, setIzinPanoEnabled] = useState(true);
-  const [izinPanoSaving, setIzinPanoSaving] = useState(false);
 
   const contentSlideCount = izinPanoEnabled ? 2 : 1;
   const contentSlideLabels = izinPanoEnabled
@@ -809,21 +807,6 @@ export default function Ekran1IcerikPage() {
     [scheduleContentSlideRotate],
   );
 
-  const toggleIzinPano = useCallback(async () => {
-    if (izinPanoSaving) return;
-    setIzinPanoSaving(true);
-    try {
-      const next = !izinPanoEnabled;
-      const enabled = await setEkran1IzinPanosuEnabled(next);
-      setIzinPanoEnabled(enabled);
-      if (!enabled) setContentSlide(0);
-    } catch {
-      /* sessiz — TV akışı bozulmasın */
-    } finally {
-      setIzinPanoSaving(false);
-    }
-  }, [izinPanoEnabled, izinPanoSaving]);
-
   useEffect(() => {
     if (!izinPanoEnabled && contentSlide > 0) setContentSlide(0);
   }, [izinPanoEnabled, contentSlide]);
@@ -975,8 +958,6 @@ export default function Ekran1IcerikPage() {
 
   const leftItems = tickerItems.filter((_, i) => i % 2 === 0);
   const rightItems = tickerItems.filter((_, i) => i % 2 === 1);
-
-  const isSingleDay = startDate === endDate;
 
   return (
     <div
@@ -1159,59 +1140,23 @@ export default function Ekran1IcerikPage() {
             ))}
           </div>
         ) : null}
-        <div className="mx-auto flex min-h-0 w-full max-w-[min(100%,120rem)] flex-1 flex-col gap-3 px-3 py-2 sm:gap-4 sm:px-5 sm:py-3 md:gap-5 md:px-8 md:py-4 min-[1920px]:gap-5 min-[1920px]:px-10 min-[1920px]:py-5">
+        <div className="mx-auto flex min-h-0 w-full max-w-[min(100%,120rem)] flex-1 flex-col gap-2 overflow-hidden px-3 py-2 sm:gap-2.5 sm:px-5 sm:py-2 md:px-6 md:py-2.5 min-[1920px]:px-8 min-[1920px]:py-3">
 
           {/* Header — opak zemin, TV’de saydam/ soluk okuma yok */}
-          <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-slate-300 bg-white px-5 py-3.5 shadow-md">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 px-3 py-1 text-xs font-black uppercase tracking-widest text-white shadow">
-                EKRAN1
-              </span>
-              <div>
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <p className="text-base font-extrabold text-neutral-950 md:text-lg">
-                    {isSingleDay ? formatDateTr(startDate) : `${formatDateTr(startDate)} — ${formatDateTr(endDate)}`}
-                  </p>
-                  {(productName || productModel) && (
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 ring-1 ring-slate-300 md:text-sm">
-                      {productName && productModel
-                        ? `${productName} · Kod: ${productModel}`
-                        : productName || `Kod: ${productModel}`}
-                    </span>
-                  )}
-                  {/* Hedef kaynağı göstergesi */}
-                  <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ring-1 ${
-                    manualTarget != null
-                      ? "bg-amber-50 text-amber-700 ring-amber-300"
-                      : "bg-emerald-50 text-emerald-700 ring-emerald-300"
-                  }`}>
-                    {manualTarget != null ? "El ile hedef" : "Model hedefi"}
-                  </span>
-                </div>
-                {lastUpdated && (
-                  <p className="text-[11px] font-semibold text-slate-700">
-                    Son güncelleme {lastUpdated} · 30 sn yenileme
-                    {contentSlideCount > 1 ? ` · slayt ${contentSlide + 1}/${contentSlideCount}` : ""}
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <button type="button" onClick={() => setHedefOpen(true)}
-                className="flex items-center gap-1.5 rounded-xl border-2 border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-100">
-                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
-                </svg>
-                Hedef
-              </button>
-              <button
-                type="button"
-                onClick={() => void toggleFullscreen()}
-                className="rounded-xl border-2 border-slate-300 bg-slate-100 px-4 py-2 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-slate-200"
-              >
-                Tam ekran
-              </button>
-            </div>
+          <header className="flex shrink-0 items-center justify-between gap-3 px-1 py-0.5">
+            <p
+              className="min-w-0 truncate font-black tracking-tight text-slate-900"
+              style={{ fontSize: "clamp(1.15rem, 2.8vh, 2rem)" }}
+            >
+              {productName || productModel || "Üretim"}
+            </p>
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              className="shrink-0 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800 sm:text-sm"
+            >
+              Tam ekran
+            </button>
           </header>
 
           {error && (
@@ -1226,28 +1171,28 @@ export default function Ekran1IcerikPage() {
             </div>
           )}
 
-          {/* Genel ilerleme — sayfa ortasında */}
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
-          <section className="flex w-full max-w-5xl flex-col gap-2 md:gap-3">
-            <div className="flex justify-center px-2">
+          {/* Genel ilerleme — kalan yüksekliğe sığar; taşınca başlık ve kartlar üst üste binmez */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <section className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-2">
+            <div className="flex shrink-0 justify-center px-2">
               <h1
                 className="rounded-2xl bg-gradient-to-r from-slate-800 via-slate-900 to-slate-800 text-center font-black uppercase tracking-[0.12em] text-white shadow-lg shadow-slate-900/25 ring-2 ring-slate-700/50"
-                style={{ fontSize: "clamp(1rem, 2.8vw, 2.25rem)", padding: "clamp(0.4rem, 1vh, 0.75rem) clamp(1rem, 3vw, 2.5rem)" }}
+                style={{ fontSize: "clamp(0.95rem, 2.6vh, 2rem)", padding: "clamp(0.3rem, 0.8vh, 0.6rem) clamp(0.9rem, 2.5vw, 2.2rem)" }}
               >
                 Genel İlerleme
               </h1>
             </div>
 
             {/* Bar + yüzde yan yana — rakam çizgide boğulmaz */}
-            <div className="w-full px-1">
+            <div className="flex min-h-0 w-full flex-1 flex-col px-1">
               <div
-                className="grid items-center gap-3 sm:grid-cols-[1fr_auto] sm:gap-4 md:gap-6"
+                className="grid shrink-0 items-center gap-3 sm:grid-cols-[1fr_auto] sm:gap-4 md:gap-6"
                 role="group"
                 aria-label="Genel ilerleme özeti"
               >
                 <div
                   className="relative overflow-hidden rounded-2xl bg-gradient-to-b from-slate-100 to-slate-200/90 shadow-[inset_0_2px_8px_rgba(15,23,42,0.08)] ring-1 ring-slate-300/90 md:rounded-3xl"
-                  style={{ height: "clamp(3rem, 7vh, 5.5rem)", padding: "clamp(2px, 0.3vh, 6px)" }}
+                  style={{ height: "clamp(2.25rem, 6vh, 4.75rem)", padding: "clamp(2px, 0.3vh, 6px)" }}
                   role="progressbar"
                   aria-valuenow={Math.round(genelPercent)}
                   aria-valuemin={0}
@@ -1267,7 +1212,7 @@ export default function Ekran1IcerikPage() {
                     <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-300">Oran</span>
                     <span
                       className="font-black tabular-nums leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.4)]"
-                      style={{ fontSize: "clamp(2rem, 6vw, 4.25rem)" }}
+                      style={{ fontSize: "clamp(1.6rem, 5.2vh, 3.75rem)" }}
                     >
                       %{genelPercent.toFixed(0)}
                     </span>
@@ -1276,10 +1221,7 @@ export default function Ekran1IcerikPage() {
               </div>
 
               {/* Hedef / BİTEN / Bugün üretilen / Kalan — viewport yüksekliğine göre ölçeklenir */}
-              <div
-                className="mt-2 grid min-h-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3 md:mt-3 md:gap-4"
-                style={{ height: "clamp(6.5rem, 16vh, 16rem)", minHeight: 0 }}
-              >
+              <div className="mt-2 grid min-h-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3 md:mt-2.5 md:gap-3">
                 {/* Hedef */}
                 <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-slate-300 bg-white px-1 shadow-md ring-1 ring-slate-200/80">
                   <p className="shrink-0 font-black uppercase tracking-[0.12em] text-slate-500"
@@ -1287,7 +1229,7 @@ export default function Ekran1IcerikPage() {
                     Hedef
                   </p>
                   <p className="w-full text-center font-black tabular-nums leading-none text-slate-900 [text-shadow:0_1px_3px_rgba(0,0,0,0.1)]"
-                    style={{ fontSize: "clamp(1.5rem, 3.2vw, 4.5rem)" }}>
+                    style={{ fontSize: "clamp(1.25rem, 4.6vh, 3.6rem)" }}>
                     {genelHedef.toLocaleString("tr-TR")}
                   </p>
                 </div>
@@ -1298,7 +1240,7 @@ export default function Ekran1IcerikPage() {
                     BİTEN
                   </p>
                   <p className="w-full text-center font-black tabular-nums leading-none text-emerald-800 [text-shadow:0_1px_3px_rgba(0,0,0,0.1)]"
-                    style={{ fontSize: "clamp(1.5rem, 3.2vw, 4.5rem)" }}>
+                    style={{ fontSize: "clamp(1.25rem, 4.6vh, 3.6rem)" }}>
                     {genelTamamlanan.toLocaleString("tr-TR")}
                   </p>
                 </div>
@@ -1309,7 +1251,7 @@ export default function Ekran1IcerikPage() {
                     Bugün
                   </p>
                   <p className="w-full text-center font-black tabular-nums leading-none text-teal-800 [text-shadow:0_1px_3px_rgba(0,0,0,0.1)]"
-                    style={{ fontSize: "clamp(1.5rem, 3.2vw, 4.5rem)" }}>
+                    style={{ fontSize: "clamp(1.25rem, 4.6vh, 3.6rem)" }}>
                     {bugunUretilen.toLocaleString("tr-TR")}
                   </p>
                 </div>
@@ -1320,7 +1262,7 @@ export default function Ekran1IcerikPage() {
                     Kalan
                   </p>
                   <p className="w-full text-center font-black tabular-nums leading-none text-amber-900 [text-shadow:0_1px_3px_rgba(0,0,0,0.1)]"
-                    style={{ fontSize: "clamp(1.5rem, 3.2vw, 4.5rem)" }}>
+                    style={{ fontSize: "clamp(1.25rem, 4.6vh, 3.6rem)" }}>
                     {Math.max(0, genelHedef - genelTamamlanan).toLocaleString("tr-TR")}
                   </p>
                 </div>
@@ -1340,7 +1282,7 @@ export default function Ekran1IcerikPage() {
             const caption = efficiencyFallbackLabel ?? "Ortalama verimlilik";
             return (
               <div
-                className={`shrink-0 rounded-2xl border-2 px-3 py-2 shadow-md sm:px-5 sm:py-2.5 ${
+                className={`shrink-0 rounded-2xl border-2 px-3 py-1.5 shadow-md sm:px-5 sm:py-2 ${
                   over75
                     ? "border-emerald-400 bg-emerald-50"
                     : "border-rose-400 bg-rose-50"
@@ -1363,7 +1305,7 @@ export default function Ekran1IcerikPage() {
                         over75 ? "text-emerald-600" : "text-rose-600"
                       }`}
                       style={{
-                        fontSize: "clamp(1.75rem, 4.2vh, 3.25rem)",
+                        fontSize: "clamp(1.45rem, 3.6vh, 2.75rem)",
                         textShadow: over75
                           ? "0 1px 0 rgb(255 255 255 / 0.5), 0 2px 8px rgb(5 150 105 / 0.35)"
                           : "0 1px 0 rgb(255 255 255 / 0.5), 0 2px 8px rgb(225 29 72 / 0.35)",
@@ -1430,7 +1372,7 @@ export default function Ekran1IcerikPage() {
 
       {/* Slayt göstergesi — üretim / izin (30 sn); tıklanınca anında geçiş */}
       <div
-        className="relative z-[15] shrink-0 border-t border-slate-300/80 bg-white/95 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] shadow-[0_-4px_24px_rgba(15,23,42,0.08)] backdrop-blur-sm"
+        className="relative z-[15] shrink-0 border-t border-slate-300/80 bg-white/95 px-4 py-1.5 pb-[max(0.35rem,env(safe-area-inset-bottom,0px))] shadow-[0_-4px_24px_rgba(15,23,42,0.08)] backdrop-blur-sm"
         role="tablist"
         aria-label="EKRAN1 slaytları"
       >
@@ -1461,21 +1403,6 @@ export default function Ekran1IcerikPage() {
                 {label}
               </button>
             ))}
-            <span className="hidden h-5 w-px bg-slate-300 sm:inline" aria-hidden />
-            <button
-              type="button"
-              onClick={() => void toggleIzinPano()}
-              disabled={izinPanoSaving}
-              title={izinPanoEnabled ? "İzin panosunu kapat" : "İzin panosunu aç"}
-              aria-pressed={izinPanoEnabled}
-              className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider transition sm:text-xs ${
-                izinPanoEnabled
-                  ? "bg-violet-600 text-white shadow-md hover:bg-violet-700"
-                  : "bg-slate-200 text-slate-600 ring-1 ring-slate-300 hover:bg-slate-300"
-              } disabled:opacity-60`}
-            >
-              {izinPanoSaving ? "…" : izinPanoEnabled ? "İzin panosu: Açık" : "İzin panosu: Kapalı"}
-            </button>
           </div>
         </div>
       </div>
