@@ -15,7 +15,7 @@ export type TickerItem = {
 const ITEMS_PER_PAGE = 5;
 const PAGE_MS = 30_000;
 
-export function EfficiencyTicker({ items }: { items: TickerItem[] }) {
+export function EfficiencyTicker({ items, caption = "Verimlilik" }: { items: TickerItem[]; caption?: string }) {
   const [pageIdx, setPageIdx] = useState(0);
   const [fadeIn, setFadeIn] = useState(true);
 
@@ -55,7 +55,7 @@ export function EfficiencyTicker({ items }: { items: TickerItem[] }) {
       {/* Başlık */}
       <div className="shrink-0 px-3 pb-1.5 text-center">
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-          Verimlilik
+          {caption}
         </p>
       </div>
 

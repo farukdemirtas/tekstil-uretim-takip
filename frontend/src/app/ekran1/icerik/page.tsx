@@ -6,11 +6,11 @@ import {
   evaluateHedefAlertEval,
   getEkran1Target,
   setEkran1Target,
-  getTopWorkersAnalytics,
   getProduction,
   getProsesVeriRowsFromServer,
   getPersonnelBirthdaysToday,
   getDayProductMeta,
+  getProductModel,
   getEkran1GenelIlerleme,
   getEkranRefreshSignal,
   getEkran1IzinPanosuEnabled,
@@ -58,27 +58,6 @@ function birthdayOverlayDurationMs(personCount: number): number {
   return Math.min(
     BDAY_MULTI_CAP_VISIBLE_MS,
     Math.max(BDAY_OVERLAY_VISIBLE_MS, BDAY_MULTI_SLIDE_MS * personCount)
-  );
-}
-
-function nWorkdaysBack(fromIso: string, n: number): string {
-  const [y, m, d] = fromIso.split("-").map(Number);
-  let dt = new Date(y, m - 1, d);
-  let count = 0;
-  while (count < n) {
-    dt = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - 1);
-    if (dt.getDay() !== 0 && dt.getDay() !== 6) count++;
-  }
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-}
-
-/** startDate ile endDate arasındaki takvim günü sayısı */
-function daysBetween(a: string, b: string): number {
-  return Math.max(
-    1,
-    Math.round(
-      (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000
-    ) + 1
   );
 }
 
@@ -406,6 +385,7 @@ export default function Ekran1IcerikPage() {
   const [datesReady, setDatesReady] = useState(false);
   const [modelId, setModelId] = useState<number | null>(null);
   const [tickerItems, setTickerItems] = useState<TickerItem[]>([]);
+  const [tickerCaption, setTickerCaption] = useState("Verimlilik");
   const [avgEfficiencyStats, setAvgEfficiencyStats] = useState({ avg: 0, count: 0 });
   const [prevAvgEfficiency, setPrevAvgEfficiency] = useState<number | null>(null);
   /** Bugün üretim yoksa gösterilen son iş gününün etiketi (ör. "Dünün verimliliği"). */
@@ -429,8 +409,8 @@ export default function Ekran1IcerikPage() {
 
   const contentSlideCount = izinPanoEnabled ? 2 : 1;
   const contentSlideLabels = izinPanoEnabled
-    ? (["Üretim", "İzin panosu"] as const)
-    : (["Üretim"] as const);
+    ? (["İlerleme", "İzin panosu"] as const)
+    : (["İlerleme"] as const);
 
   const birthdayCelebration = useMemo(() => {
     if (birthdayToday.length === 0)
@@ -494,12 +474,7 @@ export default function Ekran1IcerikPage() {
     if (!silent) setLoading(true);
     setError("");
     try {
-      const rangeDays = daysBetween(startDate, endDate);
-      const prevEndDate  = nWorkdaysBack(startDate, 1);
-      const prevStartDate = nWorkdaysBack(startDate, rangeDays);
-      const isSingleDay = startDate === endDate;
-
-      // Verimlilik API’si başarısız olsa da (eski: yalnız ekran1 yetkisi → 403) ana özet yüklenir; ticker boş kalır.
+      // Verimlilik her zaman o günün girilen satırından gelir; ekran tarih aralığı gösterse de dönem ortalaması kullanılmaz.
       let effectiveModelId = modelId;
       const meta = await getDayProductMeta(endDate).catch(() => null);
       if (meta?.modelId != null && Number.isFinite(meta.modelId)) {
@@ -509,13 +484,30 @@ export default function Ekran1IcerikPage() {
         activeModelIdRef.current = effectiveModelId;
         setModelId(effectiveModelId);
       }
-      if (meta?.productName) setProductName(meta.productName);
-      if (meta?.productModel) setProductModel(meta.productModel);
 
-      const [rawCurrent, rawPrev, dayRowsRaw, genelOzet, ekranTargetRes] = await Promise.all([
-        getTopWorkersAnalytics({ startDate, endDate, limit: 200 }).catch(() => []),
-        getTopWorkersAnalytics({ startDate: prevStartDate, endDate: prevEndDate, limit: 200 }).catch(() => []),
-        isSingleDay ? getProduction(endDate).catch(() => []) : Promise.resolve([]),
+      let labelName = meta?.productName?.trim() || "";
+      let labelCode = meta?.productModel?.trim() || "";
+      if ((!labelName || !labelCode) && effectiveModelId != null) {
+        const model = await getProductModel(effectiveModelId).catch(() => null);
+        if (model) {
+          if (!labelName) labelName = String(model.productName ?? "").trim();
+          if (!labelCode) labelCode = String(model.modelCode ?? "").trim();
+        }
+      }
+      if (!labelName && !labelCode) {
+        let cursor = endDate;
+        for (let step = 0; step < 8 && !labelName && !labelCode; step += 1) {
+          cursor = previousWeekdayIso(cursor);
+          const prevMeta = await getDayProductMeta(cursor).catch(() => null);
+          labelName = prevMeta?.productName?.trim() || "";
+          labelCode = prevMeta?.productModel?.trim() || "";
+        }
+      }
+      setProductName(labelName);
+      setProductModel(labelCode);
+
+      const [dayRows, genelOzet, ekranTargetRes] = await Promise.all([
+        getProduction(endDate).catch(() => []),
         getEkran1GenelIlerleme(endDate, effectiveModelId).catch(() => null),
         effectiveModelId != null ? getEkran1Target(effectiveModelId).catch(() => null) : Promise.resolve(null),
       ]);
@@ -525,7 +517,6 @@ export default function Ekran1IcerikPage() {
           ? ekranTargetRes.ekran1Target
           : null
       );
-      const dayRows = isSingleDay ? dayRowsRaw : [];
 
       const genelRows = await getProsesVeriRowsFromServer(GENEL_VERIMLILIK_MODEL_CODE).catch(() => []);
       if (genelRows.length > 0) {
@@ -534,104 +525,68 @@ export default function Ekran1IcerikPage() {
       const prosesMap = getProsesMapForEfficiency();
 
       const todayTurkey = todayWorkdayIsoTurkey();
+      const prevIso = previousWeekdayIso(endDate);
+      const prevRows = await getProduction(prevIso).catch(() => []);
 
-      // Önceki dönem lookup (trend için): workerId → { totalProduction, activeDays }
-      const prevMap = new Map<number, { prod: number; days: number }>(
-        rawPrev.map((w) => [w.workerId, { prod: w.totalProduction, days: Math.max(w.activeDays, 1) }])
-      );
+      const enteredToday = dayRows.some((r) => !r.absentForDay && sumProductionRow(r) > 0);
+      let tickerRows = dayRows;
+      let tickerIntraday = endDate === todayTurkey;
+      let tickerFromYesterday = false;
+      if (!enteredToday) {
+        const prevEntered = prevRows.some((r) => !r.absentForDay && sumProductionRow(r) > 0);
+        if (prevEntered) {
+          tickerRows = prevRows;
+          tickerIntraday = false;
+          tickerFromYesterday = true;
+        } else {
+          let cursor = prevIso;
+          for (let step = 2; step <= 8; step += 1) {
+            cursor = previousWeekdayIso(cursor);
+            const rows = await getProduction(cursor).catch(() => []);
+            if (rows.some((r) => !r.absentForDay && sumProductionRow(r) > 0)) {
+              tickerRows = rows;
+              tickerIntraday = false;
+              tickerFromYesterday = true;
+              break;
+            }
+          }
+        }
+      }
 
-      let items: TickerItem[];
+      const prevEffById = new Map<number, number>();
+      for (const row of prevRows) {
+        if (row.absentForDay || sumProductionRow(row) <= 0) continue;
+        const pct = workerEfficiencyPercent(row, prosesMap, false);
+        if (pct != null) prevEffById.set(row.workerId, pct);
+      }
 
-      if (isSingleDay && dayRows.length === 0) {
-        items = [];
-      } else if (isSingleDay && dayRows.length > 0) {
-        // TR bugünü: vardiya boyunca hep saatlik pencere (09:00 → son dolu ölçüm) / saat hedefi.
-        // Dün aktif sayısı 0 iken eski "gün tamam" mantığı günlük formüle düşürüp sabah verisini gizliyordu.
-        const useIntraday = endDate === todayTurkey;
-
-        items = dayRows
-          .filter((r) => !r.absentForDay)
-          .map((r) => {
-            const dk = Number(prosesMap[makeProsesKey(r.team, r.process)]) || 0;
-            const gunluk = dk * 60 * 9;
-            const effPct = workerEfficiencyPercent(r, prosesMap, useIntraday) ?? 0;
-
-            const prev = prevMap.get(r.workerId);
-            const prevDaily = prev ? prev.prod / prev.days : 0;
-            const prevEffPct =
-              gunluk > 0 && prev
-                ? Math.min(Math.round((prevDaily / gunluk) * 100), 100)
-                : null;
-
-            const trendDelta = prevEffPct != null ? effPct - prevEffPct : undefined;
-            const trend: "up" | "down" | "neutral" =
-              trendDelta == null || trendDelta === 0
-                ? "neutral"
-                : trendDelta > 0
-                  ? "up"
-                  : "down";
-
-            return {
-              workerId: r.workerId,
-              name: r.name,
-              process: r.process || "—",
-              team: r.team,
-              efficiencyPct: effPct,
-              trend,
-              trendDelta,
-            };
-          });
-
-      } else {
-        const todayActiveCount = isSingleDay ? rawCurrent.filter((w) => w.totalProduction > 0).length : 0;
-        const yesterdayActiveCount = isSingleDay ? rawPrev.filter((w) => w.totalProduction > 0).length : 0;
-        const isTodayComplete =
-          !isSingleDay
-            ? true
-            : todayActiveCount === 0
-              ? false
-              : todayActiveCount >= yesterdayActiveCount * 0.75;
-
-        const effSource = isSingleDay && !isTodayComplete ? rawPrev : rawCurrent;
-
-        items = effSource.map((w) => {
-          const dk = Number(prosesMap[makeProsesKey(w.team, w.process)]) || 0;
-          const gunluk = dk * 60 * 9;
-
-          const workerDaily = w.totalProduction / Math.max(w.activeDays, 1);
-          const effPct =
-            gunluk > 0 ? Math.min(Math.round((workerDaily / gunluk) * 100), 100) : 0;
-
-          const prev = prevMap.get(w.workerId);
-          const prevDaily = prev ? prev.prod / prev.days : 0;
-          const prevEffPct =
-            gunluk > 0 && prev
-              ? Math.min(Math.round((prevDaily / gunluk) * 100), 100)
-              : null;
-
+      const items: TickerItem[] = tickerRows
+        .filter((r) => !r.absentForDay && sumProductionRow(r) > 0)
+        .map((r) => {
+          const effPct = workerEfficiencyPercent(r, prosesMap, tickerIntraday) ?? 0;
+          const prevEffPct = tickerFromYesterday ? null : (prevEffById.get(r.workerId) ?? null);
           const trendDelta = prevEffPct != null ? effPct - prevEffPct : undefined;
           const trend: "up" | "down" | "neutral" =
-            trendDelta == null || trendDelta === 0 ? "neutral" : trendDelta > 0 ? "up" : "down";
-
+            trendDelta == null || trendDelta === 0
+              ? "neutral"
+              : trendDelta > 0
+                ? "up"
+                : "down";
           return {
-            workerId: w.workerId,
-            name: w.name,
-            process: w.process || "—",
-            team: w.team,
+            workerId: r.workerId,
+            name: r.name,
+            process: r.process || "—",
+            team: r.team,
             efficiencyPct: effPct,
             trend,
             trendDelta,
           };
         });
+      setTickerCaption(tickerFromYesterday ? "Dün" : "Anlık");
 
-      }
-
-      // Veri girişi üstündeki verimlilik ile aynı: seçili günün satırları, bugünse anlık saat penceresi.
-      const efficiencyRows = isSingleDay ? dayRows : await getProduction(endDate).catch(() => []);
+      // Bugünse anlık saat penceresi; sayı girilen prosesin dk hedefi.
       const useIntradayEff = endDate === todayTurkey;
-      const avgStats = averageWorkerEfficiency(efficiencyRows, prosesMap, useIntradayEff);
-      const prevIso = previousWeekdayIso(endDate);
-      const prevRows = await getProduction(prevIso).catch(() => []);
+      const avgStats = averageWorkerEfficiency(dayRows, prosesMap, useIntradayEff);
       const { avg: prevAvg, count: prevCount } = averageWorkerEfficiency(prevRows, prosesMap, false);
 
       if (avgStats.count > 0) {
@@ -664,19 +619,10 @@ export default function Ekran1IcerikPage() {
       }
 
       items.sort((a, b) => b.efficiencyPct - a.efficiencyPct);
-      const prodById =
-        isSingleDay && dayRows.length > 0
-          ? new Map(dayRows.map((r) => [r.workerId, sumProductionRow(r)]))
-          : null;
       setTickerItems(
         items.filter((item) => {
           const dk = Number(prosesMap[makeProsesKey(item.team, item.process)]) || 0;
-          if (dk <= 0) return false;
-          if (prodById) {
-            const tot = prodById.get(item.workerId) ?? 0;
-            return tot > 0 || item.efficiencyPct >= 40;
-          }
-          return item.efficiencyPct >= 40;
+          return dk > 0;
         }),
       );
       setLastUpdated(new Date().toLocaleTimeString("tr-TR"));
@@ -1118,8 +1064,8 @@ export default function Ekran1IcerikPage() {
       {contentSlide === 0 ? (
         <>
       {/* Sol ticker — TV’de her zaman görünür (tam ekranda lg kırılımına takılmasın) */}
-      <div className="relative z-10 flex h-full min-h-0 w-44 shrink-0 flex-col border-r-2 border-slate-200 bg-white py-2 xl:w-56 min-[1920px]:w-60 min-[1920px]:py-3">
-        <EfficiencyTicker items={leftItems} />
+      <div className="relative z-10 flex h-full min-h-0 w-44 shrink-0 flex-col border-r border-slate-200/80 bg-white/90 py-2 xl:w-56 min-[1920px]:w-60 min-[1920px]:py-3">
+        <EfficiencyTicker items={leftItems} caption={tickerCaption} />
       </div>
 
       {/* Ana içerik */}
@@ -1143,13 +1089,20 @@ export default function Ekran1IcerikPage() {
         <div className="mx-auto flex min-h-0 w-full max-w-[min(100%,120rem)] flex-1 flex-col gap-2 overflow-hidden px-3 py-2 sm:gap-2.5 sm:px-5 sm:py-2 md:px-6 md:py-2.5 min-[1920px]:px-8 min-[1920px]:py-3">
 
           {/* Header — opak zemin, TV’de saydam/ soluk okuma yok */}
-          <header className="flex shrink-0 items-center justify-between gap-3 px-1 py-0.5">
-            <p
-              className="min-w-0 truncate font-black tracking-tight text-slate-900"
-              style={{ fontSize: "clamp(1.15rem, 2.8vh, 2rem)" }}
-            >
-              {productName || productModel || "Üretim"}
-            </p>
+          <header className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-white/80 px-3 py-1.5 shadow-sm ring-1 ring-slate-200/80 sm:px-4">
+            <div className="min-w-0">
+              <p
+                className="truncate font-black tracking-tight text-slate-900"
+                style={{ fontSize: "clamp(1.15rem, 2.8vh, 2rem)" }}
+              >
+                {productName || productModel || "—"}
+              </p>
+              {productName && productModel ? (
+                <p className="truncate text-xs font-bold tracking-wide text-slate-500 sm:text-sm">
+                  Kod: {productModel}
+                </p>
+              ) : null}
+            </div>
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
@@ -1176,7 +1129,7 @@ export default function Ekran1IcerikPage() {
           <section className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col gap-2">
             <div className="flex shrink-0 justify-center px-2">
               <h1
-                className="rounded-2xl bg-gradient-to-r from-slate-800 via-slate-900 to-slate-800 text-center font-black uppercase tracking-[0.12em] text-white shadow-lg shadow-slate-900/25 ring-2 ring-slate-700/50"
+                className="rounded-full bg-slate-900 text-center font-black uppercase tracking-[0.16em] text-white shadow-md"
                 style={{ fontSize: "clamp(0.95rem, 2.6vh, 2rem)", padding: "clamp(0.3rem, 0.8vh, 0.6rem) clamp(0.9rem, 2.5vw, 2.2rem)" }}
               >
                 Genel İlerleme
@@ -1223,7 +1176,7 @@ export default function Ekran1IcerikPage() {
               {/* Hedef / BİTEN / Bugün üretilen / Kalan — viewport yüksekliğine göre ölçeklenir */}
               <div className="mt-2 grid min-h-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3 md:mt-2.5 md:gap-3">
                 {/* Hedef */}
-                <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-slate-300 bg-white px-1 shadow-md ring-1 ring-slate-200/80">
+                <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-3xl bg-white px-1 shadow-sm ring-1 ring-slate-200">
                   <p className="shrink-0 font-black uppercase tracking-[0.12em] text-slate-500"
                     style={{ fontSize: "clamp(0.6rem, 1.2vw, 1rem)" }}>
                     Hedef
@@ -1234,7 +1187,7 @@ export default function Ekran1IcerikPage() {
                   </p>
                 </div>
                 {/* BİTEN — darboğaz kümülatif toplam */}
-                <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-emerald-400 bg-emerald-50 px-1 shadow-md ring-1 ring-emerald-200/90">
+                <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-3xl bg-emerald-50 px-1 shadow-sm ring-1 ring-emerald-200">
                   <p className="shrink-0 font-black uppercase tracking-[0.12em] text-emerald-700"
                     style={{ fontSize: "clamp(0.6rem, 1.2vw, 1rem)" }}>
                     BİTEN
@@ -1245,7 +1198,7 @@ export default function Ekran1IcerikPage() {
                   </p>
                 </div>
                 {/* BUGÜN — darboğaz günlük üretim */}
-                <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-teal-400 bg-teal-50 px-1 shadow-md ring-1 ring-teal-200/90">
+                <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-3xl bg-teal-50 px-1 shadow-sm ring-1 ring-teal-200">
                   <p className="shrink-0 font-black uppercase tracking-[0.12em] text-teal-700"
                     style={{ fontSize: "clamp(0.6rem, 1.2vw, 1rem)" }}>
                     Bugün
@@ -1256,7 +1209,7 @@ export default function Ekran1IcerikPage() {
                   </p>
                 </div>
                 {/* Kalan */}
-                <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-amber-400 bg-amber-50 px-1 shadow-md ring-1 ring-amber-200/90">
+                <div className="flex h-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-3xl bg-amber-50 px-1 shadow-sm ring-1 ring-amber-200">
                   <p className="shrink-0 font-black uppercase tracking-[0.12em] text-amber-700"
                     style={{ fontSize: "clamp(0.6rem, 1.2vw, 1rem)" }}>
                     Kalan
@@ -1354,8 +1307,8 @@ export default function Ekran1IcerikPage() {
       </div>
 
       {/* Sağ ticker */}
-      <div className="relative z-10 flex h-full min-h-0 w-44 shrink-0 flex-col border-l-2 border-slate-200 bg-white py-2 xl:w-56 min-[1920px]:w-60 min-[1920px]:py-3">
-        <EfficiencyTicker items={rightItems} />
+      <div className="relative z-10 flex h-full min-h-0 w-44 shrink-0 flex-col border-l border-slate-200/80 bg-white/90 py-2 xl:w-56 min-[1920px]:w-60 min-[1920px]:py-3">
+        <EfficiencyTicker items={rightItems} caption={tickerCaption} />
       </div>
         </>
       ) : (
