@@ -1,4 +1,5 @@
 import "./loadEnv.js";
+import fs from "fs";
 import express from "express";
 import cors from "cors";
 import { createHmac, randomUUID } from "crypto";
@@ -157,6 +158,7 @@ import {
 } from "./takipsanSync.js";
 import { isTakipsanConfigured } from "./takipsanClient.js";
 import { scheduleIzinAttendanceSyncJob } from "./izinAttendanceSyncJob.js";
+import { scheduleWeeklyBackupJob } from "./weeklyBackupJob.js";
 import { syncIzinAttendanceToRoster, izinAttendanceSyncState } from "./izinAttendanceSync.js";
 import { isIzinApiConfigured, fetchLeavesBoard, fetchAttendanceBoard } from "./izinClient.js";
 import {
@@ -165,6 +167,7 @@ import {
   recordDatabaseBackupDownload,
   recordDatabaseRestore,
   restoreDatabaseFromSql,
+  weeklyBackupPath,
 } from "./databaseBackup.js";
 
 const app = express();
@@ -2635,6 +2638,20 @@ app.get("/api/admin/database/backup", requireAdmin, async (req, res) => {
   }
 });
 
+app.get("/api/admin/database/weekly-backup/:fileName", requireAdmin, async (req, res) => {
+  try {
+    const full = weeklyBackupPath(req.params.fileName);
+    if (!full || !fs.existsSync(full)) {
+      return res.status(404).json({ message: "Haftalık yedek bulunamadı" });
+    }
+    res.setHeader("Content-Type", "application/sql; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${req.params.fileName}"`);
+    return res.sendFile(full);
+  } catch (err) {
+    return res.status(500).json({ message: "Haftalık yedek indirilemedi", error: String(err?.message ?? err) });
+  }
+});
+
 app.post("/api/admin/database/restore", requireAdmin, restoreSqlBody, async (req, res) => {
   try {
     const sql = req.body?.length ? req.body.toString("utf8") : "";
@@ -2666,4 +2683,5 @@ app.listen(PORT, () => {
   });
   scheduleTakipsanSyncJob();
   scheduleIzinAttendanceSyncJob();
+  scheduleWeeklyBackupJob();
 });

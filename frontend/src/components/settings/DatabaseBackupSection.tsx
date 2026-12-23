@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   downloadDatabaseBackup,
+  downloadWeeklyBackup,
   getDatabaseInfo,
   restoreDatabaseBackup,
   type DatabaseInfo,
@@ -29,6 +30,7 @@ export default function DatabaseBackupSection() {
   const [info, setInfo] = useState<DatabaseInfo | null>(null);
   const [loadingInfo, setLoadingInfo] = useState(true);
   const [backingUp, setBackingUp] = useState(false);
+  const [weeklyDownloading, setWeeklyDownloading] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [confirmText, setConfirmText] = useState("");
@@ -98,7 +100,8 @@ export default function DatabaseBackupSection() {
       <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Veritabanı yedekleme</h2>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
         Tüm üretim, ayar ve kullanıcı verilerini SQL dosyası olarak yedekleyin veya daha önce alınmış yedeği geri
-        yükleyin. Yalnızca yönetici kullanabilir.
+        yükleyin. Her pazar gecesi 23:00’te otomatik yedek alınır; sistemde son 2 haftalık yedek durur. Yalnızca
+        yönetici kullanabilir.
       </p>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -186,6 +189,58 @@ export default function DatabaseBackupSection() {
           {msg.text}
         </p>
       ) : null}
+
+      <div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-600">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          Haftalık yedekler
+        </h3>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Pazar gecesi alınan yedekler. Üçüncü hafta gelince en eski dosya silinir.
+        </p>
+        {loadingInfo ? (
+          <p className="mt-3 text-sm text-slate-500">…</p>
+        ) : info?.weeklyBackups && info.weeklyBackups.length > 0 ? (
+          <ul className="mt-3 flex flex-col gap-2">
+            {info.weeklyBackups.map((b) => (
+              <li
+                key={b.fileName}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-900/40"
+              >
+                <div>
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    {b.sundayIso.split("-").reverse().join(".")} pazar yedeği
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {formatDateTime(b.at)} · {formatBytes(b.bytes)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={weeklyDownloading === b.fileName}
+                  onClick={() => {
+                    setWeeklyDownloading(b.fileName);
+                    setMsg(null);
+                    void downloadWeeklyBackup(b.fileName)
+                      .then(() => setMsg({ ok: true, text: `${b.fileName} indirildi.` }))
+                      .catch((e) =>
+                        setMsg({
+                          ok: false,
+                          text: e instanceof Error ? e.message : "Haftalık yedek indirilemedi",
+                        })
+                      )
+                      .finally(() => setWeeklyDownloading(null));
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  {weeklyDownloading === b.fileName ? "İndiriliyor…" : "İndir"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-xs text-slate-400">Henüz haftalık yedek yok.</p>
+        )}
+      </div>
 
       <div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-600">
         <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">

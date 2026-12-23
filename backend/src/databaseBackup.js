@@ -1,5 +1,6 @@
 import fs from "fs";
-import db, { getDbPath } from "./db.js";
+import path from "path";
+import db, { getDbPath, getDbDataDir } from "./db.js";
 import { getAppKv, setAppKv } from "./queries.js";
 
 const KV_LAST_BACKUP = "db_last_backup_download";
@@ -161,6 +162,68 @@ export async function restoreDatabaseFromSql(dumpSql) {
   return { ok: true, tableCount: Number(tableCount) || 0 };
 }
 
+const WEEKLY_BACKUP_KEEP = 2;
+const WEEKLY_FILE_RE = /^haftalik-\d{4}-\d{2}-\d{2}\.sql$/;
+
+export function weeklyBackupDir() {
+  return path.join(getDbDataDir(), "weekly-backups");
+}
+
+export function listWeeklyBackups() {
+  const dir = weeklyBackupDir();
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((name) => WEEKLY_FILE_RE.test(name))
+    .map((fileName) => {
+      const full = path.join(dir, fileName);
+      const stat = fs.statSync(full);
+      return {
+        fileName,
+        sundayIso: fileName.slice("haftalik-".length, "haftalik-".length + 10),
+        bytes: stat.size,
+        at: stat.mtime.toISOString(),
+      };
+    })
+    .sort((a, b) => b.sundayIso.localeCompare(a.sundayIso));
+}
+
+export function weeklyBackupPath(fileName) {
+  const name = String(fileName || "");
+  if (!WEEKLY_FILE_RE.test(name)) return null;
+  return path.join(weeklyBackupDir(), name);
+}
+
+/** Yeni haftalık yedeği yazar; ikiden fazla dosya kalırsa en eskisini siler. */
+export async function saveWeeklyBackup(sundayIso) {
+  const day = String(sundayIso || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("Geçersiz yedek tarihi");
+  const dir = weeklyBackupDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const fileName = `haftalik-${day}.sql`;
+  const full = path.join(dir, fileName);
+  const sql = await exportDatabaseSql();
+  fs.writeFileSync(full, sql, "utf8");
+
+  const kept = listWeeklyBackups();
+  const removed = [];
+  while (kept.length > WEEKLY_BACKUP_KEEP) {
+    const oldest = kept.pop();
+    if (!oldest) break;
+    const oldPath = weeklyBackupPath(oldest.fileName);
+    if (oldPath && fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+    removed.push(oldest.fileName);
+  }
+
+  return {
+    fileName,
+    sundayIso: day,
+    bytes: Buffer.byteLength(sql, "utf8"),
+    removed,
+    kept: listWeeklyBackups(),
+  };
+}
+
 export async function getDatabaseInfo() {
   const dbPath = getDbPath();
   let sizeBytes = 0;
@@ -191,5 +254,6 @@ export async function getDatabaseInfo() {
     lastBackupDownload: parseHistoryEvent(backupRaw),
     lastRestore: parseHistoryEvent(restoreRaw),
     backupHistory: parseHistoryList(backupHistoryRaw),
+    weeklyBackups: listWeeklyBackups(),
   };
 }

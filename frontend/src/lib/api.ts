@@ -2384,6 +2384,13 @@ export type DatabaseHistoryEvent = {
   tableCount?: number;
 };
 
+export type WeeklyBackupFile = {
+  fileName: string;
+  sundayIso: string;
+  bytes: number;
+  at: string;
+};
+
 export type DatabaseInfo = {
   fileName: string;
   sizeBytes: number;
@@ -2392,6 +2399,7 @@ export type DatabaseInfo = {
   lastBackupDownload: DatabaseHistoryEvent | null;
   lastRestore: DatabaseHistoryEvent | null;
   backupHistory: DatabaseHistoryEvent[];
+  weeklyBackups: WeeklyBackupFile[];
 };
 
 export async function getDatabaseInfo(): Promise<DatabaseInfo> {
@@ -2421,6 +2429,26 @@ export async function downloadDatabaseBackup(): Promise<void> {
   const a = document.createElement("a");
   a.href = url;
   a.download = `tekstil-yedek-${stamp}.sql`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function downloadWeeklyBackup(fileName: string): Promise<void> {
+  const res = await apiFetch(`${apiBase()}/admin/database/weekly-backup/${encodeURIComponent(fileName)}`, {
+    cache: "no-store",
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { message?: string };
+    throw new Error(err.message || "Haftalık yedek indirilemedi");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   a.remove();
