@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getProcesses, getTeams, getProsesVeriRowsFromServer, saveProsesVeriRowsToServer } from "@/lib/api";
 import { ProductionRow } from "@/lib/types";
@@ -209,6 +209,7 @@ export default function ProductionTable({
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [bulkSelectMode, setBulkSelectMode] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const menuAnchorRef = useRef<HTMLButtonElement | null>(null);
   const [menuPosition, setMenuPosition] = useState<{
     top: number;
     left: number;
@@ -324,8 +325,37 @@ export default function ProductionTable({
   }
 
   function closeRowMenu() {
+    menuAnchorRef.current = null;
     setOpenMenuId(null);
     setMenuPosition(null);
+  }
+
+  function visibleActionButton(workerId: number): HTMLButtonElement | null {
+    const buttons = document.querySelectorAll<HTMLButtonElement>(
+      `[data-row-action-trigger][data-worker-id="${workerId}"]`,
+    );
+    for (const btn of buttons) {
+      const rect = btn.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) return btn;
+    }
+    return null;
+  }
+
+  function placeRowMenu(button: HTMLButtonElement) {
+    const rect = button.getBoundingClientRect();
+    const menuHeight = 320;
+    const menuWidth = 168;
+    const gap = 6;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const placement = spaceBelow >= menuHeight || spaceBelow >= spaceAbove ? "below" : "above";
+    const maxLeft = Math.max(menuWidth + 8, window.innerWidth - 8);
+    const left = Math.min(Math.max(rect.right, menuWidth + 8), maxLeft);
+    setMenuPosition({
+      top: placement === "below" ? rect.bottom + gap : rect.top - gap,
+      left,
+      placement,
+    });
   }
 
   function openRowMenu(row: ProductionRow, button: HTMLButtonElement) {
@@ -333,23 +363,21 @@ export default function ProductionTable({
       closeRowMenu();
       return;
     }
-    const rect = button.getBoundingClientRect();
-    const menuHeight = 320;
-    const gap = 6;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const placement = spaceBelow >= menuHeight || spaceBelow >= spaceAbove ? "below" : "above";
-    setMenuPosition({
-      top: placement === "below" ? rect.bottom + gap : rect.top - gap,
-      left: rect.right,
-      placement,
-    });
+    menuAnchorRef.current = button;
+    placeRowMenu(button);
     setOpenMenuId(row.workerId);
   }
 
   function scrollRowIntoView(workerId: number) {
     requestAnimationFrame(() => {
-      document.getElementById(`production-row-${workerId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      const nodes = document.querySelectorAll<HTMLElement>(`[data-production-row="${workerId}"]`);
+      for (const el of nodes) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          return;
+        }
+      }
     });
   }
 
@@ -360,21 +388,16 @@ export default function ProductionTable({
 
   useLayoutEffect(() => {
     if (openMenuId === null) return;
+    const menuWorkerId = openMenuId;
     function reposition() {
-      const rowEl = document.getElementById(`production-row-${openMenuId}`);
-      const btn = rowEl?.querySelector<HTMLButtonElement>("[data-row-action-trigger]");
+      const anchored = menuAnchorRef.current;
+      const anchoredRect = anchored?.getBoundingClientRect();
+      const btn =
+        anchored && anchoredRect && anchoredRect.width > 0 && anchoredRect.height > 0
+          ? anchored
+          : visibleActionButton(menuWorkerId);
       if (!btn) return;
-      const rect = btn.getBoundingClientRect();
-      const menuHeight = 320;
-      const gap = 6;
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
-      const placement = spaceBelow >= menuHeight || spaceBelow >= spaceAbove ? "below" : "above";
-      setMenuPosition({
-        top: placement === "below" ? rect.bottom + gap : rect.top - gap,
-        left: rect.right,
-        placement,
-      });
+      placeRowMenu(btn);
     }
     reposition();
     window.addEventListener("scroll", reposition, true);
@@ -718,7 +741,7 @@ export default function ProductionTable({
               <div className="fixed inset-0 z-[80]" onClick={closeRowMenu} aria-hidden />
               <div
                 role="menu"
-                className="fixed z-[90] min-w-[148px] overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+                className="fixed z-[90] max-h-[min(320px,calc(100vh-16px))] min-w-[148px] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
                 style={{
                   left: menuPosition.left,
                   top: menuPosition.top,
@@ -912,7 +935,8 @@ export default function ProductionTable({
                         return (
                           <tr
                             key={`${team}-${row.workerId}-${rowIdx}`}
-                            id={`production-row-${row.workerId}`}
+                            id={`production-row-desktop-${row.workerId}`}
+                            data-production-row={row.workerId}
                             className={`border-b border-slate-100 align-middle transition-colors dark:border-slate-700/60 ${absentRowSurface(absent, isMulti)}`}
                           >
                             {selectEnabled ? (
@@ -1065,6 +1089,7 @@ export default function ProductionTable({
                                   <button
                                     type="button"
                                     data-row-action-trigger
+                                    data-worker-id={row.workerId}
                                     title={t("production.actions")}
                                     onClick={(e) => openRowMenu(row, e.currentTarget)}
                                     className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
@@ -1140,7 +1165,8 @@ export default function ProductionTable({
                     return (
                       <div
                         key={`${team}-${row.workerId}-${rowIdx}`}
-                        id={`production-row-${row.workerId}`}
+                        id={`production-row-mobile-${row.workerId}`}
+                        data-production-row={row.workerId}
                         className={`p-3 odd:bg-white even:bg-slate-50 dark:odd:bg-slate-800 dark:even:bg-slate-800/60 ${absentMobileShell(absent)} ${isMulti ? "pl-5" : ""}`}
                       >
                         <div className="mb-2 flex items-start justify-between gap-2">
@@ -1262,6 +1288,7 @@ export default function ProductionTable({
                               <button
                                 type="button"
                                 data-row-action-trigger
+                                data-worker-id={row.workerId}
                                 onClick={(e) => openRowMenu(row, e.currentTarget)}
                                 className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white py-2 text-sm font-medium text-slate-600 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                               >
